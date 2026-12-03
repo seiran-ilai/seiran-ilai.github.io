@@ -182,7 +182,8 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:30px}
     <div class="quick">
       <div class="step"><h2><b>1</b>輸出成</h2>
         <div class="seg" data-k="out"><button data-v="card">ibon 明信片</button><button data-v="desk">電腦桌布</button><button data-v="phone">手機桌布</button></div>
-        <select id="size2" aria-label="尺寸" style="margin-top:8px"></select></div>
+        <select id="size2" aria-label="尺寸" style="margin-top:8px"></select>
+        <div class="seg" data-k="side" data-show="out=desk" style="margin-top:8px" role="group" aria-label="月曆位置"><button data-v="l">月曆在左</button><button data-v="r">月曆在右</button></div></div>
       <div class="step"><h2><b>2</b>放照片</h2>
         <button class="btn pri" id="up2" style="width:100%">選照片（可一次選 12 張）</button>
         <p class="tip" id="qcount"></p></div>
@@ -238,7 +239,7 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:30px}
     <summary>版面</summary>
     <div class="sec">
       <div class="seg" data-k="layout"><button data-v="split">照片＋月曆</button><button data-v="overlay">照片滿版</button></div>
-      <div class="seg" data-k="side" data-show="out=desk&layout=overlay"><button data-v="l">月曆在左</button><button data-v="r">月曆在右</button></div>
+      <div class="seg" data-k="side" data-show="out=desk"><button data-v="l">月曆在左</button><button data-v="r">月曆在右</button></div>
       <div data-show="layout=overlay">
         <label class="chk"><input type="checkbox" data-c="glass"> 毛玻璃底板（模糊背後的照片）</label>
         <label class="lab" for="op">底板顏色濃度 <span id="opv">70%</span></label>
@@ -458,7 +459,7 @@ const PRESETS = [
   ['stars','星空',{theme:'stars',pal:'theme',font:'serif',title:'none',fx:['cool'],layout:'split',style:'simple',feather:true}],
   ['cyber','霓虹夜城',{theme:'cyber',pal:'theme',font:'cyber',title:'cyber',tcol:'auto',fx:['glow'],layout:'overlay',glass:true,op:85,style:'simple'}]
 ];
-const BASE = {feather:false, orient:'p', side:'r', op:70, glass:true, theme:'classic', fx:[], fxs:60, title:'none', tsc:1, tcol:'auto', ttext:'FINAL FANTASY XIV', hdrMin:true,
+const BASE = {feather:false, orient:'p', op:70, glass:true, theme:'classic', fx:[], fxs:60, title:'none', tsc:1, tcol:'auto', ttext:'FINAL FANTASY XIV', hdrMin:true,
   style:'simple', lines:true, pal:'auto', font:'modern', lang:'zh', hreg:'tw', holName:true, wk:0, border:0, caption:'', guide:true, fit:'cover', auto:false,
   spos:null, crpos:null, crName:'', crSocial:'', crFF:false, sigbg:false, scol:'orig', layout:'split'};
 const KAN = ['一','二','三','四','五','六','七','八','九','十','十一','十二'];
@@ -618,6 +619,7 @@ function layout(W, H, m) {
       content = {x, y:ins.t + pad, w:W - x - ins.r - 2 * u, h:H - ins.t - ins.b - 2 * pad};
       if (K === 'desk') { // a wallpaper calendar is a compact block, not a full-height column
         const ch = Math.min(content.h, content.w * DESK_AR(yr, grid)); content.y += (content.h - ch) * .45; content.h = ch;
+        if (S.side === 'l') for (const r of [photo, content]) r.x = W - r.x - r.w; // calendar on the left, photo on the right
       }
     }
   } else {
@@ -637,8 +639,9 @@ function layout(W, H, m) {
   }
   let shift = {x: 0, y: 0};
   if (K === 'desk' && S.calOff) { // dragged calendar: stays inside the safe area (split layouts: inside the calendar side)
-    const box = panel || content, x0 = panel ? ins.l : photo.x + photo.w + 2 * u, y0 = panel ? ins.t : ins.t;
-    const nx = clamp(box.x + S.calOff.x * W, x0, Math.max(x0, W - ins.r - box.w)), ny = clamp(box.y + S.calOff.y * H, y0, Math.max(y0, H - ins.b - box.h));
+    const box = panel || content, y0 = ins.t, right = !panel && photo.x > 1; // right: photo on the right, calendar side on the left
+    const x0 = panel ? ins.l : right ? ins.l : photo.x + photo.w + 2 * u, x1 = right ? photo.x - 2 * u - box.w : W - ins.r - box.w;
+    const nx = clamp(box.x + S.calOff.x * W, x0, Math.max(x0, x1)), ny = clamp(box.y + S.calOff.y * H, y0, Math.max(y0, H - ins.b - box.h));
     shift = {x: nx - box.x, y: ny - box.y};
     for (const r of [panel, content]) if (r) { r.x += shift.x; r.y += shift.y; }
   }
@@ -1326,7 +1329,7 @@ function renderNow(c, W, H, m, guides, k) {
   const deco = DECOR.includes(S.theme);
   if (deco && !L.panel) { // decorate the calendar side of a split layout
     const pr = L.photo, pb = pr.y + pr.h, prr = pr.x + pr.w;
-    decor(c, H > W ? {x: 0, y: pb, w: W, h: H - pb} : {x: prr, y: 0, w: W - prr, h: H}, P, L.u, m, L.content);
+    decor(c, H > W ? {x: 0, y: pb, w: W, h: H - pb} : pr.x > 1 ? {x: 0, y: 0, w: pr.x, h: H} : {x: prr, y: 0, w: W - prr, h: H}, P, L.u, m, L.content);
   }
   drawPhoto(c, L.photo, ph, P, guides);
   if (ph) applyFX(c, L.photo);
@@ -1341,7 +1344,8 @@ function renderNow(c, W, H, m, guides, k) {
   if (S.feather && ph && !L.panel) { // fade the photo into the calendar side
     const r = L.photo, u = L.u, por = H > W, starry = S.theme === 'stars';
     // the long fade toward the calendar: paint the same night sky on a layer, mask it with a ramp, lay it over the photo
-    const f = por ? r.h * .38 : r.w * .38, reg = por ? {x: 0, y: r.y + r.h, w: W, h: H - r.y - r.h} : {x: r.x + r.w, y: 0, w: W - r.x - r.w, h: H};
+    const lf = !por && r.x > 1; // calendar on the left: fade the photo's left edge instead
+    const f = por ? r.h * .38 : r.w * .38, reg = por ? {x: 0, y: r.y + r.h, w: W, h: H - r.y - r.h} : lf ? {x: 0, y: 0, w: r.x, h: H} : {x: r.x + r.w, y: 0, w: W - r.x - r.w, h: H};
     const o = layer(0, c.canvas.width, c.canvas.height);
     const x = o.getContext('2d'); x.setTransform(RK, 0, 0, RK, 0, 0);
     x.fillStyle = P.bg; x.fillRect(0, 0, W, H);
@@ -1349,13 +1353,13 @@ function renderNow(c, W, H, m, guides, k) {
     if (starry) { x.globalAlpha = .6; x.fillStyle = g; x.fillRect(0, 0, W, H); }
     const lt = luma(P.bg) >= .5, sc = lt ? mix(P.sat, P.bg, .35) : mix(P.ink, '#fff6d6', .4); x.fillStyle = sc;
     for (let i = 0; starry && i < 70; i++) { // stars carry on across the fade
-      const t = rnd(m * 13 + i * 3.1), along = rnd(m * 17 + i * 5.3), sx = por ? r.x + r.w * along : r.x + r.w - f * t, sy = por ? r.y + r.h - f * t : r.y + r.h * along;
+      const t = rnd(m * 13 + i * 3.1), along = rnd(m * 17 + i * 5.3), sx = por ? r.x + r.w * along : lf ? r.x + f * t : r.x + r.w - f * t, sy = por ? r.y + r.h - f * t : r.y + r.h * along;
       x.globalAlpha = (.35 + .55 * rnd(i * 9.7)) * (lt ? .45 : 1); x.beginPath(); x.arc(sx, sy, (.07 + .22 * rnd(i * 4.1) ** 2) * u, 0, 7); x.fill();
     }
     x.globalAlpha = 1; x.globalCompositeOperation = 'destination-in';
-    const mg = por ? x.createLinearGradient(0, r.y + r.h - f, 0, r.y + r.h) : x.createLinearGradient(r.x + r.w - f, 0, r.x + r.w, 0);
+    const mg = por ? x.createLinearGradient(0, r.y + r.h - f, 0, r.y + r.h) : lf ? x.createLinearGradient(r.x + f, 0, r.x, 0) : x.createLinearGradient(r.x + r.w - f, 0, r.x + r.w, 0);
     mg.addColorStop(0, 'rgba(0,0,0,0)'); mg.addColorStop(.35, 'rgba(0,0,0,.25)'); mg.addColorStop(1, 'rgba(0,0,0,1)'); x.fillStyle = mg; x.fillRect(0, 0, W, H);
-    c.save(); c.beginPath(); c.rect(r.x, r.y, r.w + (por ? 0 : 1.5 / RK), r.h + (por ? 1.5 / RK : 0)); c.clip(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(o, 0, 0); c.restore(); // a hair past the photo edge so no seam line shows
+    c.save(); c.beginPath(); c.rect(r.x - (lf ? 1.5 / RK : 0), r.y, r.w + (por ? 0 : 1.5 / RK), r.h + (por ? 1.5 / RK : 0)); c.clip(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(o, 0, 0); c.restore(); // a hair past the photo edge so no seam line shows
   }
   const glass = L.panel && ph && S.glass, soft = L.panel && ph && S.feather;
   if (L.panel && (glass || S.op > 0)) {
@@ -1383,7 +1387,7 @@ function renderNow(c, W, H, m, guides, k) {
     const pr = L.photo, u = L.u, tc1 = mix(P.sun, P.bg, .3), tc2 = mix(P.sat, P.bg, .35);
     if (L.panel) tape(c, L.panel.x + L.panel.w / 2, L.panel.y, 18 * u, 4.6 * u, -.05, tc1);
     else if (pr.h < H - 1) { tape(c, pr.x + pr.w * .14, pr.y + pr.h, 17 * u, 4.6 * u, -.14, tc1); tape(c, pr.x + pr.w * .86, pr.y + pr.h, 17 * u, 4.6 * u, .1, tc2); }
-    else { tape(c, pr.x + pr.w, pr.y + pr.h * .14, 17 * u, 4.6 * u, Math.PI / 2 - .12, tc1); tape(c, pr.x + pr.w, pr.y + pr.h * .86, 17 * u, 4.6 * u, Math.PI / 2 + .1, tc2); }
+    else { const tx = pr.x > 1 ? pr.x : pr.x + pr.w; tape(c, tx, pr.y + pr.h * .14, 17 * u, 4.6 * u, Math.PI / 2 - .12, tc1); tape(c, tx, pr.y + pr.h * .86, 17 * u, 4.6 * u, Math.PI / 2 + .1, tc2); }
   }
   const tbox = renderTitle(c, W, H, L, m, P);
   c.save();
@@ -1632,6 +1636,7 @@ $$('#themes button').forEach(b => b.addEventListener('click', () => {
 $$('.seg[data-k]').forEach(g => g.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
   const k = g.dataset.k, v = g.hasAttribute('data-num') ? +b.dataset.v : b.dataset.v;
   if (k === 'out' && v !== S.out) { S.out = v; fillSize(); }
+  if (k === 'side' && v !== S.side) S.calOff = null;
   S[k] = v; store();
   if (k === 'lang') loadFonts(); else draw();
 })));
