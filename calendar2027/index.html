@@ -128,7 +128,7 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:30px}
 .nl span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nl button{border:0;background:none;color:var(--mute);cursor:pointer;min-width:36px;min-height:32px;font-size:13px}
 #msg{font-size:14px;background:var(--card);border-radius:10px;padding:10px 12px;margin:0;width:100%}
-.how{max-width:1280px;margin:0 auto;padding:8px max(4vw,16px) 24px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.how{max-width:1280px;margin:0 auto;padding:8px max(4vw,16px) 24px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
 .how div{border-top:2px solid var(--ink);padding-top:10px}
 .how h3{margin:0 0 4px;font-size:17px}
 .how p{margin:0;color:var(--mute);font-size:15px}
@@ -145,7 +145,7 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:30px}
 <header>
   <div>
     <h1>2027 照片<b>月曆產生器</b></h1>
-    <p class="sub">選輸出、放照片、挑一個風格，就能下載 ibon 明信片或手機、電腦桌布。台灣假日已標好。</p>
+    <p class="sub">選輸出、放照片、挑一個風格，就能下載 ibon 明信片或電腦桌布。台灣假日已標好。</p>
   </div>
   <div class="seg uim" id="uiMode" role="group" aria-label="介面顏色"><button data-u="auto">跟隨系統</button><button data-u="light">☀ 淺色</button><button data-u="dark">☾ 深色</button></div>
 </header>
@@ -181,7 +181,7 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:30px}
   <aside class="panel">
     <div class="quick">
       <div class="step"><h2><b>1</b>輸出成</h2>
-        <div class="seg" data-k="out"><button data-v="card">ibon 明信片</button><button data-v="desk">電腦桌布</button><button data-v="phone">手機桌布</button></div>
+        <div class="seg" data-k="out"><button data-v="card">ibon 明信片</button><button data-v="desk">電腦桌布</button></div>
         <select id="size2" aria-label="尺寸" style="margin-top:8px"></select>
         <div class="seg" data-k="side" data-show="out=desk" style="margin-top:8px" role="group" aria-label="月曆位置"><button data-v="l">月曆在左</button><button data-v="r">月曆在右</button></div></div>
       <div class="step"><h2><b>2</b>放照片</h2>
@@ -202,7 +202,7 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:30px}
    <details class="grp" data-g="0" open>
     <summary>輸出</summary>
     <div class="sec">
-      <div class="seg" data-k="out"><button data-v="card">ibon 明信片</button><button data-v="desk">電腦桌布</button><button data-v="phone">手機桌布</button></div>
+      <div class="seg" data-k="out"><button data-v="card">ibon 明信片</button><button data-v="desk">電腦桌布</button></div>
       <select id="size" aria-label="尺寸"></select>
       <div class="row" id="customRow">
         <input type="number" id="cw" min="600" max="8000" aria-label="寬（px）" style="flex:1">
@@ -385,7 +385,6 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:30px}
 <section class="how">
   <div><h3>ibon 明信片</h3><p>輸出 1181×1748 px、300 dpi。用 ibon 雲端列印上傳 JPG，選「4×6 明信片」，拿取件碼到 7-11 印。文字放在紅色虛線內，邊緣才不會被切到。</p></div>
   <div><h3>電腦桌布</h3><p>選你的螢幕解析度。預覽上的紅色色塊是選單列和工作列的位置（不會輸出），月曆會自動避開。</p></div>
-  <div><h3>手機桌布</h3><p>預覽上方紅色色塊是鎖定畫面時鐘、下方是 Dock（不會輸出）。下載後在相簿選「設為背景圖片」或「設為桌布」。</p></div>
 </section>
 <p class="src">台灣假日依行政院人事行政總處 116 年辦公日曆表。</p>
 
@@ -467,19 +466,17 @@ const OUT = {
   card:[{id:'ibon',n:'ibon 明信片 10×14.8 cm（1181×1748）',w:1181,h:1748,mm:100},{id:'r46',n:'4×6 吋相片（1200×1800）',w:1200,h:1800,mm:101.6}],
   desk:[{id:'fhd',n:'Full HD 1920×1080',w:1920,h:1080},{id:'qhd',n:'2K QHD 2560×1440',w:2560,h:1440},{id:'4k',n:'4K 3840×2160',w:3840,h:2160},
         {id:'mac',n:'MacBook 13″ 2560×1600',w:2560,h:1600},{id:'mac15',n:'MacBook Air 15″ 2880×1864',w:2880,h:1864},{id:'mbp14',n:'MacBook Pro 14″ 3024×1964',w:3024,h:1964},
-        {id:'uw',n:'超寬螢幕 3440×1440',w:3440,h:1440},{id:'custom',n:'自訂尺寸…'}],
-  phone:[{id:'ip',n:'iPhone 6.1″（1179×2556）',w:1179,h:2556},{id:'ippro',n:'iPhone 6.3″ Pro／17（1206×2622）',w:1206,h:2622},
-        {id:'ipplus',n:'iPhone 6.7″ Plus（1290×2796）',w:1290,h:2796},{id:'ipmax',n:'iPhone 6.9″ Pro Max（1320×2868）',w:1320,h:2868},
-        {id:'and',n:'Android FHD+（1080×2400）',w:1080,h:2400},{id:'andq',n:'Android QHD+（1440×3200）',w:1440,h:3200},{id:'custom',n:'自訂尺寸…'}]
+        {id:'uw',n:'超寬螢幕 3440×1440',w:3440,h:1440},{id:'custom',n:'自訂尺寸…'}]
 };
 
 /* ---------- state ---------- */
-const S = {m:0,out:'card',card:'ibon',desk:'fhd',phone:'ip',dw:1920,dh:1080,pw:1179,ph:2556,orient:'p',layout:'split',side:'r',op:70,glass:true,theme:'classic',fx:[],fxs:60,title:'none',toff:{},tsc:1,spos:null,ssz:.2,sop:100,scol:'orig',sigbg:false,crName:'',crShowName:true,crSocial:'',crPlat:'none',crFF:false,crpos:null,crsz:1,crcol:'white',ttext:'',tcol:'auto',preset:'simple',adv:false,tcolc:'#e8c26a',hdrMin:true,
+const S = {m:0,out:'card',card:'ibon',desk:'fhd',dw:1920,dh:1080,pw:1179,ph:2556,orient:'p',layout:'split',side:'r',op:70,glass:true,theme:'classic',fx:[],fxs:60,title:'none',toff:{},tsc:1,spos:null,ssz:.2,sop:100,scol:'orig',sigbg:false,crName:'',crShowName:true,crSocial:'',crPlat:'none',crFF:false,crpos:null,crsz:1,crcol:'white',ttext:'',tcol:'auto',preset:'simple',adv:false,tcolc:'#e8c26a',hdrMin:true,
   style:'simple',lines:true,pal:'auto',custom:{bg:'#f6f1e7',ink:'#2a2622',sun:'#c0392b',sat:'#2f5f9e'},font:'modern',lang:'zh',hreg:'tw',
   holName:true,wk:0,border:0,caption:'',guide:true,fit:'cover',auto:false,view:'one',tone:'light'};
 let notes = {};
 try { const sv = JSON.parse(localStorage.getItem('cal2027v2') || '{}') || {}; if (!('glass' in sv)) { delete sv.pal; delete sv.op; } Object.assign(S, sv); notes = JSON.parse(localStorage.getItem('cal2027notes') || '{}') || {}; } catch (e) {}
 if (!(S.m >= 0 && S.m <= 12)) S.m = 0;
+if (!OUT[S.out]) S.out = 'card';
 if (!FONTS[S.font]) S.font = 'modern';
 if (!THEMES[S.theme]) { S.theme = 'classic'; if (S.pal === 'theme') S.pal = 'auto'; }
 if (!Array.isArray(S.fx)) S.fx = [];
@@ -1413,7 +1410,6 @@ function renderNow(c, W, H, m, guides, k) {
       c.fillText(t, W / 2, y + h / 2);
     };
     if (S.out === 'card') { const s = 4 * L.u; c.setLineDash([14, 10]); c.lineWidth = 3; c.strokeStyle = 'rgba(220,50,40,.9)'; c.strokeRect(s, s, W - 2 * s, H - 2 * s); }
-    else if (H > W) { zone(H * .06, H * .22, '鎖定畫面時鐘區'); zone(H * .91, H * .09, 'Dock／手勢列'); }
     else { zone(0, H * .035, '選單列'); zone(H * .92, H * .08, 'Dock／工作列'); }
     c.restore();
   }
@@ -1662,7 +1658,7 @@ $('#ntext').addEventListener('input', e => {
 $('#presets').innerHTML = PRESETS.map(([id, n]) => `<button data-v="${id}"><canvas></canvas><span>${n}</span></button>`).join('');
 const presetBtns = $$('#presets button');
 function withPreset(cfg, fn) { // render under a preset, then put every touched setting back
-  const keys = [...new Set([...Object.keys(BASE), ...Object.keys(cfg)])], old = {}; keys.forEach(k => { old[k] = S[k]; });
+  const keys = [...new Set([...Object.keys(BASE), ...Object.keys(cfg), 'toff'])], old = {}; keys.forEach(k => { old[k] = S[k]; }); // toff too: the thumbnails blank it
   Object.assign(S, BASE, cfg, {toff: {}}); try { fn(); } finally { Object.assign(S, old); }
 }
 function presetThumbs() {
@@ -1819,7 +1815,7 @@ let dl = null;
 (async () => { try { dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null; } catch (e) { dl = null; } })();
 function fname(m) {
   const [W, H] = dims(), mm = m === 12 ? '全年' : String(m + 1).padStart(2, '0') + '月';
-  const kind = S.out === 'card' ? '明信片' : S.out === 'desk' ? '電腦桌布' : '手機桌布';
+  const kind = S.out === 'card' ? '明信片' : '電腦桌布';
   return `2027-${mm}-${kind}-${W}x${H}.jpg`;
 }
 function setDpi(u) {
@@ -1863,7 +1859,7 @@ $('#zip').addEventListener('click', e => busy(e.currentTarget, async () => {
   }
   if (!n) { say('還沒有任何月份放照片。'); return; }
   const data = await z.generateAsync({type: 'uint8array'});
-  const kind = S.out === 'card' ? '明信片' : S.out === 'desk' ? '電腦桌布' : '手機桌布';
+  const kind = S.out === 'card' ? '明信片' : '電腦桌布';
   await save(`2027月曆-${kind}.zip`, data, 'application/zip');
   if (skip.length) say(`ZIP 含 ${n} 張；${skip.join('、')} 月沒有照片所以略過。`);
 }));
