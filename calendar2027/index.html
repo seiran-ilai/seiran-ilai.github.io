@@ -22,12 +22,6 @@ header>div:first-child{flex:1 1 320px}
 .uim{flex:none;background:var(--card)}
 .uim button{padding:0 12px;min-height:36px;white-space:nowrap}
 .sl{margin:14px 0 6px}
-.tints{display:flex;flex-wrap:wrap;gap:6px}
-.tints button{display:flex;align-items:center;gap:7px;min-height:40px;padding:0 12px 0 6px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:500 14px "Noto Sans TC";cursor:pointer}
-.tints i{display:flex;flex:none;border-radius:999px;overflow:hidden;box-shadow:0 0 0 1px rgba(0,0,0,.18)}
-.tints i b{width:12px;height:24px}
-.tints i b:first-child{width:16px}
-.tints button[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc);font-weight:700}
 h1{font-size:clamp(28px,4vw,40px);line-height:1.08;margin:0 0 6px;text-wrap:balance}
 h1 b{color:var(--acc)}
 .sub{margin:0;color:var(--mute);font-size:15px}
@@ -199,8 +193,6 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:30px}
         <span class="lab sl">深淺</span>
         <div class="seg" data-k="tone" role="group" aria-label="月曆深淺"><button data-v="light">☀ 淺色</button><button data-v="dark">☾ 深色</button></div>
         <p class="tip" id="toneTip" hidden>星空和霓虹夜城只有深色。</p>
-        <span class="lab sl">配色</span>
-        <div class="tints" id="tints" role="group" aria-label="配色"></div>
         <label class="chk"><input type="checkbox" data-c="feather"> 月曆與照片交界淡化</label></div>
       <div class="step"><h2><b>4</b>下載</h2>
         <p class="tip">按預覽下方的「下載這張」或「下載全部月份（ZIP）」。</p></div>
@@ -446,16 +438,6 @@ const THEMES = {
   hand:{n:'手繪',pal:'theme',tp:'oat',font:'hand'},
   cyber:{n:'賽博龐克',pal:'theme',font:'cyber',dark:1,tones:{dark:{bg:'#0b0618',ink:'#e8f7ff',sun:'#ff2bd6',sat:'#00e5ff'}, light:{bg:'#f4f1fb',ink:'#1a1030',sun:'#d4108f',sat:'#0086b0'}}}, film:{n:'復古底片',pal:'theme',tp:'film',font:'type'}
 };
-const TINTS = { // background · accent (Sundays/holidays) · second accent (Saturdays)
-  style:{n:'依風格'},
-  gold:{n:'淺金', light:{bg:'#f8f2e4',ink:'#3b3226',sun:'#b8893a',sat:'#8c7b5e'}, dark:{bg:'#1d1a14',ink:'#f2e7cf',sun:'#e2bd72',sat:'#b9a988'}},
-  mono:{n:'黑白', light:{bg:'#f6f6f4',ink:'#161616',sun:'#8a8a8a',sat:'#555555'}, dark:{bg:'#131313',ink:'#f2f2f0',sun:'#a0a0a0',sat:'#cfcfcf'}},
-  pink:{n:'淺粉紅', light:{bg:'#fcf0f2',ink:'#5a3a41',sun:'#e07a90',sat:'#a88d9b'}, dark:{bg:'#2b1d21',ink:'#f9e6ea',sun:'#f3a3b4',sat:'#c9aeba'}},
-  morandi:{n:'莫蘭蒂', light:{bg:'#ece7e1',ink:'#4f4a45',sun:'#b07d74',sat:'#7d8f94'}, dark:{bg:'#2e2b29',ink:'#e8e2da',sun:'#c99a90',sat:'#9eb0b4'}},
-  sage:{n:'莫蘭蒂綠', light:{bg:'#e7ece5',ink:'#3a4a40',sun:'#b0776a',sat:'#7a9486'}, dark:{bg:'#1c2520',ink:'#e2ebe4',sun:'#d29a8c',sat:'#a3bfb0'}},
-  haze:{n:'霧藍', light:{bg:'#e6ebf0',ink:'#33414d',sun:'#b4736b',sat:'#6d8599'}, dark:{bg:'#1b232b',ink:'#e3e9ee',sun:'#d6948a',sat:'#9db3c6'}},
-  milk:{n:'奶茶', light:{bg:'#f2e8db',ink:'#4a3a2e',sun:'#b5765a',sat:'#8a7a6a'}, dark:{bg:'#2a221c',ink:'#efe3d3',sun:'#d89a7a',sat:'#b5a594'}}
-};
 const PAL = Object.fromEntries(PALS.map(([k, n, bg, ink, sun, sat]) => [k, {n, bg, ink, sun, sat}]));
 const FONTS = {
   modern:{n:'現代黑體',lat:'Outfit',lw:500,tc:['Noto Sans TC'],ja:['Noto Sans JP'],cw:500},
@@ -493,7 +475,7 @@ const OUT = {
 /* ---------- state ---------- */
 const S = {m:0,out:'card',card:'ibon',desk:'fhd',phone:'ip',dw:1920,dh:1080,pw:1179,ph:2556,orient:'p',layout:'split',side:'r',op:70,glass:true,theme:'classic',fx:[],fxs:60,title:'none',toff:{},tsc:1,spos:null,ssz:.2,sop:100,scol:'orig',sigbg:false,crName:'',crShowName:true,crSocial:'',crPlat:'none',crFF:false,crpos:null,crsz:1,crcol:'white',ttext:'',tcol:'auto',preset:'simple',adv:false,tcolc:'#e8c26a',hdrMin:true,
   style:'simple',lines:true,pal:'auto',custom:{bg:'#f6f1e7',ink:'#2a2622',sun:'#c0392b',sat:'#2f5f9e'},font:'modern',lang:'zh',hreg:'tw',
-  holName:true,wk:0,border:0,caption:'',guide:true,fit:'cover',auto:false,view:'one',tone:'light',tint:'style'};
+  holName:true,wk:0,border:0,caption:'',guide:true,fit:'cover',auto:false,view:'one',tone:'light'};
 let notes = {};
 try { const sv = JSON.parse(localStorage.getItem('cal2027v2') || '{}') || {}; if (!('glass' in sv)) { delete sv.pal; delete sv.op; } Object.assign(S, sv); notes = JSON.parse(localStorage.getItem('cal2027notes') || '{}') || {}; } catch (e) {}
 if (!(S.m >= 0 && S.m <= 12)) S.m = 0;
@@ -510,7 +492,7 @@ let selDay = 1, hits = [];
 function applyPreset(id) { const pr = PRESETS.find(x => x[0] === id) || PRESETS[0], keep = S.tsc; Object.assign(S, BASE, pr[2]); if (keep > 0) S.tsc = keep; S.preset = pr[0]; if (!S.toff || typeof S.toff !== 'object') S.toff = {}; }
 applyPreset(S.preset); notes = {}; S.adv = false;
 // Per-month styles: S always holds the style being edited. S.glob is the shared style; S.per[m] a month's own style.
-const STYLE_KEYS = ['preset','theme','pal','custom','font','title','tcol','tcolc','ttext','tsc','hdrMin','fx','fxs','layout','glass','op','style','lines','feather','tone','tint'];
+const STYLE_KEYS = ['preset','theme','pal','custom','font','title','tcol','tcolc','ttext','tsc','hdrMin','fx','fxs','layout','glass','op','style','lines','feather','tone'];
 const styleSnap = () => Object.fromEntries(STYLE_KEYS.map(k => [k, Array.isArray(S[k]) ? [...S[k]] : S[k] && typeof S[k] === 'object' ? {...S[k]} : S[k]]));
 S.per = {}; S.glob = styleSnap();
 const commit = () => { if (S.per[S.m]) S.per[S.m] = styleSnap(); else S.glob = styleSnap(); };
@@ -565,8 +547,7 @@ function photoPal(p, dark) {
 function pal(m = S.m) {
   const ph = photos[m] || photos.find(Boolean);
   const T = THEMES[S.theme], dark = S.tone === 'dark' || !!T.dark; // starry / neon themes are dark only
-  const tint = S.pal !== 'custom' && TINTS[S.tint] && TINTS[S.tint][dark ? 'dark' : 'light'];
-  const p = S.pal === 'custom' ? S.custom : tint ? tint : S.pal === 'auto' ? (ph ? photoPal(ph, dark) : dark ? PAL.ink : PAL.paper)
+  const p = S.pal === 'custom' ? S.custom : S.pal === 'auto' ? (ph ? photoPal(ph, dark) : dark ? PAL.ink : PAL.paper)
     : (T.tones && T.tones[dark ? 'dark' : 'light']) || T.p || PAL[T.tp];
   return {...p, mute: mix(p.ink, p.bg, .45), line: mix(p.ink, p.bg, .78)};
 }
@@ -1520,14 +1501,14 @@ function sync() {
     if (base * p.zoom > (S.out === 'card' ? 1.8 : 2.2)) w = '這張照片放大太多，輸出可能會模糊，建議換原始大圖或縮小縮放比例。';
   }
   $('#warn').textContent = w;
-  syncNotes(); syncTints();
+  syncNotes();
   const only = !!THEMES[S.theme].dark, tb = $$('[data-k=tone] button');
   tb.forEach(b => { b.disabled = only && b.dataset.v === 'light'; if (only) b.setAttribute('aria-pressed', b.dataset.v === 'dark'); });
   $('#toneTip').hidden = !only;
   $('#phint').textContent = '照片：直接拖曳移動・滾輪或雙指縮放・雙擊還原　｜　標題：拖曳移動・拉右下角圓點縮放' + (S.out === 'desk' ? '　｜　月曆：拖曳虛線框移動・雙擊還原' : '');
   $('#perMon').checked = !!S.per[S.m]; $('#perLab').textContent = mlabel(S.m);
   const nOwn = Object.keys(S.per).length;
-  $('#perTip').textContent = S.per[S.m] ? `下面的風格、深淺、配色只會改 ${mlabel(S.m)}。月份列上有紅點的是自訂風格的月份。`
+  $('#perTip').textContent = S.per[S.m] ? `下面的風格、深淺、淡化只會改 ${mlabel(S.m)}。月份列上有紅點的是自訂風格的月份。`
     : nOwn ? `下面的設定會套用到其他 ${13 - nOwn} 個沒有自訂風格的月份。` : '下面的設定會套用到全部月份。';
 }
 function fillSize() {
@@ -1584,16 +1565,6 @@ $('#perMon').addEventListener('change', e => {
   store(); loadFonts(); thumbs();
 });
 if (S.tone !== 'dark') S.tone = 'light';
-if (!TINTS[S.tint]) S.tint = 'style';
-$('#tints').innerHTML = Object.entries(TINTS).map(([k, t]) => `<button data-v="${k}"><i></i>${t.n}</button>`).join('');
-const tintBtns = $$('#tints button');
-tintBtns.forEach(b => b.addEventListener('click', () => { S.tint = b.dataset.v; if (S.pal === 'custom') S.pal = THEMES[S.theme].pal; store(); draw(); thumbs(); }));
-function syncTints() { // swatches show the 2–3 colours of each scheme, in the current light/dark version
-  const keep = S.tint;
-  tintBtns.forEach(b => { S.tint = b.dataset.v; const P = pal(), cols = [P.bg, P.sun, P.sat];
-    b.querySelector('i').innerHTML = cols.map(c => `<b style="background:${c}"></b>`).join(''); b.setAttribute('aria-pressed', b.dataset.v === keep); });
-  S.tint = keep;
-}
 const uiBtns = $$('#uiMode button'); // interface colour: follow the system, or force light / dark
 const uiSet = v => {
   if (v === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = v;
@@ -1701,7 +1672,7 @@ function presetThumbs() {
 }
 let thumbT = 0; const thumbs = () => { clearTimeout(thumbT); thumbT = setTimeout(presetThumbs, 350); };
 presetBtns.forEach((b, i) => b.addEventListener('click', () => {
-  applyPreset(PRESETS[i][0]); S.tint = 'style'; store(); loadFonts(); thumbs();
+  applyPreset(PRESETS[i][0]); store(); loadFonts(); thumbs();
 }));
 $('#up2').addEventListener('click', () => { if (!photos.some(Boolean) && S.m !== 0) { goMonth(0); draw(); } file.click(); });
 new ResizeObserver(thumbs).observe($('#presets'));
