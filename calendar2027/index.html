@@ -24,7 +24,9 @@ header>div:first-child{flex:1 1 320px}
 .sl{margin:14px 0 6px}
 .tints{display:flex;flex-wrap:wrap;gap:6px}
 .tints button{display:flex;align-items:center;gap:7px;min-height:40px;padding:0 12px 0 6px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:500 14px "Noto Sans TC";cursor:pointer}
-.tints i{width:26px;height:26px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18);flex:none}
+.tints i{display:flex;flex:none;border-radius:999px;overflow:hidden;box-shadow:0 0 0 1px rgba(0,0,0,.18)}
+.tints i b{width:12px;height:24px}
+.tints i b:first-child{width:16px}
 .tints button[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc);font-weight:700}
 h1{font-size:clamp(28px,4vw,40px);line-height:1.08;margin:0 0 6px;text-wrap:balance}
 h1 b{color:var(--acc)}
@@ -196,9 +198,10 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:30px}
         <p class="tip" id="perTip"></p>
         <span class="lab sl">深淺</span>
         <div class="seg" data-k="tone" role="group" aria-label="月曆深淺"><button data-v="light">☀ 淺色</button><button data-v="dark">☾ 深色</button></div>
+        <p class="tip" id="toneTip" hidden>星空和霓虹夜城只有深色。</p>
         <span class="lab sl">配色</span>
         <div class="tints" id="tints" role="group" aria-label="配色"></div>
-        <label class="chk"><input type="checkbox" data-c="feather"> 照片邊緣淡化（融入背景）</label></div>
+        <label class="chk"><input type="checkbox" data-c="feather"> 月曆與照片交界淡化</label></div>
       <div class="step"><h2><b>4</b>下載</h2>
         <p class="tip">按預覽下方的「下載這張」或「下載全部月份（ZIP）」。</p></div>
     </div>
@@ -443,13 +446,15 @@ const THEMES = {
   hand:{n:'手繪',pal:'theme',tp:'oat',font:'hand'},
   cyber:{n:'賽博龐克',pal:'theme',font:'cyber',dark:1,tones:{dark:{bg:'#0b0618',ink:'#e8f7ff',sun:'#ff2bd6',sat:'#00e5ff'}, light:{bg:'#f4f1fb',ink:'#1a1030',sun:'#d4108f',sat:'#0086b0'}}}, film:{n:'復古底片',pal:'theme',tp:'film',font:'type'}
 };
-const TINTS = { // quick colour schemes; "style" keeps the preset's own colours
+const TINTS = { // background · accent (Sundays/holidays) · second accent (Saturdays)
   style:{n:'依風格'},
-  warm:{n:'暖色', light:{bg:'#f6ebdd',ink:'#3a2a1e',sun:'#c0462c',sat:'#5a6f8f'}, dark:{bg:'#2b1e16',ink:'#f4e7d6',sun:'#f28c5e',sat:'#a9b9d6'}},
-  cool:{n:'冷色', light:{bg:'#e5edf5',ink:'#1b2c40',sun:'#c9443d',sat:'#2d63a8'}, dark:{bg:'#121c2b',ink:'#e3ecf6',sun:'#ff7a6b',sat:'#7fb2ff'}},
-  pink:{n:'粉嫩', light:{bg:'#fbe8ec',ink:'#4a2830',sun:'#d23c5a',sat:'#5b6fb0'}, dark:{bg:'#2e1a21',ink:'#f8e4e9',sun:'#ff8aa5',sat:'#b0c0ff'}},
-  green:{n:'森林', light:{bg:'#e7efe3',ink:'#24352a',sun:'#bf5136',sat:'#3d6c88'}, dark:{bg:'#17241c',ink:'#e6eee2',sun:'#f0906c',sat:'#9cc8d8'}},
-  mono:{n:'黑白', light:{bg:'#f5f5f3',ink:'#1a1a1a',sun:'#c4372b',sat:'#3a5f9a'}, dark:{bg:'#18181a',ink:'#f0f0ee',sun:'#ff6b5b',sat:'#86aef5'}}
+  gold:{n:'淺金', light:{bg:'#f8f2e4',ink:'#3b3226',sun:'#b8893a',sat:'#8c7b5e'}, dark:{bg:'#1d1a14',ink:'#f2e7cf',sun:'#e2bd72',sat:'#b9a988'}},
+  mono:{n:'黑白', light:{bg:'#f6f6f4',ink:'#161616',sun:'#8a8a8a',sat:'#555555'}, dark:{bg:'#131313',ink:'#f2f2f0',sun:'#a0a0a0',sat:'#cfcfcf'}},
+  pink:{n:'淺粉紅', light:{bg:'#fcf0f2',ink:'#5a3a41',sun:'#e07a90',sat:'#a88d9b'}, dark:{bg:'#2b1d21',ink:'#f9e6ea',sun:'#f3a3b4',sat:'#c9aeba'}},
+  morandi:{n:'莫蘭蒂', light:{bg:'#ece7e1',ink:'#4f4a45',sun:'#b07d74',sat:'#7d8f94'}, dark:{bg:'#2e2b29',ink:'#e8e2da',sun:'#c99a90',sat:'#9eb0b4'}},
+  sage:{n:'莫蘭蒂綠', light:{bg:'#e7ece5',ink:'#3a4a40',sun:'#b0776a',sat:'#7a9486'}, dark:{bg:'#1c2520',ink:'#e2ebe4',sun:'#d29a8c',sat:'#a3bfb0'}},
+  haze:{n:'霧藍', light:{bg:'#e6ebf0',ink:'#33414d',sun:'#b4736b',sat:'#6d8599'}, dark:{bg:'#1b232b',ink:'#e3e9ee',sun:'#d6948a',sat:'#9db3c6'}},
+  milk:{n:'奶茶', light:{bg:'#f2e8db',ink:'#4a3a2e',sun:'#b5765a',sat:'#8a7a6a'}, dark:{bg:'#2a221c',ink:'#efe3d3',sun:'#d89a7a',sat:'#b5a594'}}
 };
 const PAL = Object.fromEntries(PALS.map(([k, n, bg, ink, sun, sat]) => [k, {n, bg, ink, sun, sat}]));
 const FONTS = {
@@ -464,7 +469,7 @@ const FONTS = {
 };
 const FXS = [['grain','雜訊'],['soft','柔美'],['glow','光暈'],['vignette','暗角'],['bw','黑白'],['warm','暖陽'],['cool','冷調'],['fade','褪色'],['contrast','高對比']];
 const TITLES = {none:'無', ffzone:'FF14 地區標題', ffduty:'FF14 章節橫幅', movie:'電影片名', cyber:'賽博龐克', detective:'偵探解謎', jazz:'爵士經典', cute:'清新可愛', magazine:'雜誌封面', vertical:'和風直書'};
-let titleBox = null, sigBox = null, crBox = null;
+let titleBox = null, sigBox = null, crBox = null, calBox = null;
 const PLAT = {none:'', ig:'IG', x:'X', threads:'Threads', fb:'FB', yt:'YouTube', twitch:'Twitch', bsky:'Bluesky', plurk:'Plurk', baha:'巴哈'};
 const PRESETS = [
   ['simple','簡約',{theme:'classic',pal:'auto',font:'modern',title:'none',fx:[],layout:'split',style:'simple'}],
@@ -559,7 +564,7 @@ function photoPal(p, dark) {
 }
 function pal(m = S.m) {
   const ph = photos[m] || photos.find(Boolean);
-  const dark = S.tone === 'dark', T = THEMES[S.theme];
+  const T = THEMES[S.theme], dark = S.tone === 'dark' || !!T.dark; // starry / neon themes are dark only
   const tint = S.pal !== 'custom' && TINTS[S.tint] && TINTS[S.tint][dark ? 'dark' : 'light'];
   const p = S.pal === 'custom' ? S.custom : tint ? tint : S.pal === 'auto' ? (ph ? photoPal(ph, dark) : dark ? PAL.ink : PAL.paper)
     : (T.tones && T.tones[dark ? 'dark' : 'light']) || T.p || PAL[T.tp];
@@ -649,7 +654,14 @@ function layout(W, H, m) {
     const pd = 4 * u;
     content = {x:panel.x + pd, y:panel.y + pd, w:panel.w - 2 * pd, h:panel.h - 2 * pd};
   }
-  return {u, photo, content, panel, ins};
+  let shift = {x: 0, y: 0};
+  if (K === 'desk' && S.calOff) { // dragged calendar: stays inside the safe area (split layouts: inside the calendar side)
+    const box = panel || content, x0 = panel ? ins.l : photo.x + photo.w + 2 * u, y0 = panel ? ins.t : ins.t;
+    const nx = clamp(box.x + S.calOff.x * W, x0, Math.max(x0, W - ins.r - box.w)), ny = clamp(box.y + S.calOff.y * H, y0, Math.max(y0, H - ins.b - box.h));
+    shift = {x: nx - box.x, y: ny - box.y};
+    for (const r of [panel, content]) if (r) { r.x += shift.x; r.y += shift.y; }
+  }
+  return {u, photo, content, panel, ins, shift};
 }
 
 /* ---------- drawing ---------- */
@@ -1345,17 +1357,7 @@ function renderNow(c, W, H, m, guides, k) {
     else stamp = {x: L.panel.x + L.panel.w + 4 * u, y: L.panel.y + L.panel.h, align: 'left'};
     photoFX(c, pr, u, m, stamp);
   }
-  if (S.feather && ph) { // soften the photo edges into the background (and, beside the calendar, a long fade)
-    const r = L.photo, u = L.u, por = H > W, e = Math.min(r.w, r.h) * .09, starry = S.theme === 'stars';
-    const band = (x0, y0, x1, y1, col, a) => { const g = c.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, rgba(col, 0)); g.addColorStop(1, rgba(col, a)); c.fillStyle = g; };
-    c.save(); c.beginPath(); c.rect(r.x, r.y, r.w, r.h); c.clip();
-    band(0, r.y + e, 0, r.y, P.bg, .9); c.fillRect(r.x, r.y, r.w, e);
-    band(r.x + e, 0, r.x, 0, P.bg, .9); c.fillRect(r.x, r.y, e, r.h);
-    if (por || L.panel) { band(r.x + r.w - e, 0, r.x + r.w, 0, P.bg, .9); c.fillRect(r.x + r.w - e, r.y, e, r.h); }
-    if (!por || L.panel) { band(0, r.y + r.h - e, 0, r.y + r.h, P.bg, .9); c.fillRect(r.x, r.y + r.h - e, r.w, e); }
-    c.restore();
-  }
-  if (S.feather && ph && !L.panel) {
+  if (S.feather && ph && !L.panel) { // fade the photo into the calendar side
     const r = L.photo, u = L.u, por = H > W, starry = S.theme === 'stars';
     // the long fade toward the calendar: paint the same night sky on a layer, mask it with a ramp, lay it over the photo
     const f = por ? r.h * .38 : r.w * .38, reg = por ? {x: 0, y: r.y + r.h, w: W, h: H - r.y - r.h} : {x: r.x + r.w, y: 0, w: W - r.x - r.w, h: H};
@@ -1372,11 +1374,15 @@ function renderNow(c, W, H, m, guides, k) {
     x.globalAlpha = 1; x.globalCompositeOperation = 'destination-in';
     const mg = por ? x.createLinearGradient(0, r.y + r.h - f, 0, r.y + r.h) : x.createLinearGradient(r.x + r.w - f, 0, r.x + r.w, 0);
     mg.addColorStop(0, 'rgba(0,0,0,0)'); mg.addColorStop(.35, 'rgba(0,0,0,.25)'); mg.addColorStop(1, 'rgba(0,0,0,1)'); x.fillStyle = mg; x.fillRect(0, 0, W, H);
-    c.save(); c.beginPath(); c.rect(r.x, r.y, r.w, r.h); c.clip(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(o, 0, 0); c.restore();
+    c.save(); c.beginPath(); c.rect(r.x, r.y, r.w + (por ? 0 : 1.5 / RK), r.h + (por ? 1.5 / RK : 0)); c.clip(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(o, 0, 0); c.restore(); // a hair past the photo edge so no seam line shows
   }
-  const glass = L.panel && ph && S.glass;
+  const glass = L.panel && ph && S.glass, soft = L.panel && ph && S.feather;
   if (L.panel && (glass || S.op > 0)) {
-    c.save(); c.shadowColor = 'rgba(0,0,0,.22)'; c.shadowBlur = 5 * L.u * k; c.shadowOffsetY = 1.2 * L.u * k;
+    if (soft) { // a wide soft halo of the panel colour, so panel and photo melt together (shadow drawn from an off-canvas copy)
+      c.save(); c.shadowColor = rgba(P.bg, glass ? .9 : Math.min(.95, S.op / 100 + .1)); c.shadowBlur = 10 * L.u * k; c.shadowOffsetX = 1e4 * k;
+      c.translate(-1e4, 0); c.fillStyle = '#000'; panelPath(c, L.panel, L.u); c.fill(); c.fill(); c.restore();
+    }
+    c.save(); if (!soft) { c.shadowColor = 'rgba(0,0,0,.22)'; c.shadowBlur = 5 * L.u * k; c.shadowOffsetY = 1.2 * L.u * k; }
     c.fillStyle = P.bg; c.globalAlpha = glass ? 1 : S.op / 100; panelPath(c, L.panel, L.u); c.fill(); c.restore();
     if (glass) {
       // frosted glass: the photo behind the panel, heavily blurred (downscale twice, then scale back up)
@@ -1390,7 +1396,7 @@ function renderNow(c, W, H, m, guides, k) {
       c.restore();
     }
     if (deco) { c.save(); panelPath(c, L.panel, L.u); c.clip(); decor(c, L.panel, P, L.u, m, L.content); c.restore(); }
-    panelEdge(c, L.panel, P, L.u);
+    if (!soft) panelEdge(c, L.panel, P, L.u);
   }
   if (S.theme === 'hand' && ph) {
     const pr = L.photo, u = L.u, tc1 = mix(P.sun, P.bg, .3), tc2 = mix(P.sat, P.bg, .35);
@@ -1409,7 +1415,8 @@ function renderNow(c, W, H, m, guides, k) {
   if (S.theme === 'hand') grain(c, {x: 0, y: 0, w: W, h: H}, .05, 'multiply');
   const sbox = drawSig(c, W, H, L), cbox = drawCredit(c, W, H, L);
   if (guides) {
-    hits = []; titleBox = tbox; sigBox = crBox = null;
+    hits = []; titleBox = tbox; sigBox = crBox = null; calBox = S.out === 'desk' ? {...(L.panel || L.content)} : null;
+    if (calBox) { const px = CSSF / k, b = calBox; c.save(); c.setLineDash([6 * px, 5 * px]); c.lineWidth = 1.5 * px; c.strokeStyle = rgba(P.sun, .8); c.strokeRect(b.x - 4 * px, b.y - 4 * px, b.w + 8 * px, b.h + 8 * px); c.restore(); }
     if (tbox) { const px = CSSF / k; c.save(); c.setLineDash([6 * px, 5 * px]); c.lineWidth = 1.5 * px; c.strokeStyle = 'rgba(255,255,255,.7)'; c.strokeRect(tbox.x, tbox.y, tbox.w, tbox.h);
       c.setLineDash([]); c.fillStyle = '#fff'; c.strokeStyle = '#cf3e2b'; c.lineWidth = 2.5 * px; c.beginPath(); c.arc(tbox.x + tbox.w, tbox.y + tbox.h, 9 * px, 0, 7); c.fill(); c.stroke(); c.restore(); }
   }
@@ -1514,6 +1521,10 @@ function sync() {
   }
   $('#warn').textContent = w;
   syncNotes(); syncTints();
+  const only = !!THEMES[S.theme].dark, tb = $$('[data-k=tone] button');
+  tb.forEach(b => { b.disabled = only && b.dataset.v === 'light'; if (only) b.setAttribute('aria-pressed', b.dataset.v === 'dark'); });
+  $('#toneTip').hidden = !only;
+  $('#phint').textContent = '照片：直接拖曳移動・滾輪或雙指縮放・雙擊還原　｜　標題：拖曳移動・拉右下角圓點縮放' + (S.out === 'desk' ? '　｜　月曆：拖曳虛線框移動・雙擊還原' : '');
   $('#perMon').checked = !!S.per[S.m]; $('#perLab').textContent = mlabel(S.m);
   const nOwn = Object.keys(S.per).length;
   $('#perTip').textContent = S.per[S.m] ? `下面的風格、深淺、配色只會改 ${mlabel(S.m)}。月份列上有紅點的是自訂風格的月份。`
@@ -1577,9 +1588,10 @@ if (!TINTS[S.tint]) S.tint = 'style';
 $('#tints').innerHTML = Object.entries(TINTS).map(([k, t]) => `<button data-v="${k}"><i></i>${t.n}</button>`).join('');
 const tintBtns = $$('#tints button');
 tintBtns.forEach(b => b.addEventListener('click', () => { S.tint = b.dataset.v; if (S.pal === 'custom') S.pal = THEMES[S.theme].pal; store(); draw(); thumbs(); }));
-function syncTints() { // swatches show the current light/dark version of each scheme
+function syncTints() { // swatches show the 2–3 colours of each scheme, in the current light/dark version
   const keep = S.tint;
-  tintBtns.forEach(b => { S.tint = b.dataset.v; const P = pal(); b.querySelector('i').style.background = `linear-gradient(135deg,${P.bg} 52%,${P.sun} 52% 74%,${P.sat} 74%)`; b.setAttribute('aria-pressed', b.dataset.v === keep); });
+  tintBtns.forEach(b => { S.tint = b.dataset.v; const P = pal(), cols = [P.bg, P.sun, P.sat];
+    b.querySelector('i').innerHTML = cols.map(c => `<b style="background:${c}"></b>`).join(''); b.setAttribute('aria-pressed', b.dataset.v === keep); });
   S.tint = keep;
 }
 const uiBtns = $$('#uiMode button'); // interface colour: follow the system, or force light / dark
@@ -1689,7 +1701,7 @@ function presetThumbs() {
 }
 let thumbT = 0; const thumbs = () => { clearTimeout(thumbT); thumbT = setTimeout(presetThumbs, 350); };
 presetBtns.forEach((b, i) => b.addEventListener('click', () => {
-  applyPreset(PRESETS[i][0]); store(); loadFonts(); thumbs();
+  applyPreset(PRESETS[i][0]); S.tint = 'style'; store(); loadFonts(); thumbs();
 }));
 $('#up2').addEventListener('click', () => { if (!photos.some(Boolean) && S.m !== 0) { goMonth(0); draw(); } file.click(); });
 new ResizeObserver(thumbs).observe($('#presets'));
@@ -1776,6 +1788,7 @@ cv.addEventListener('pointerdown', e => {
   const grab = kind => { drag = {kind, x: q.x, y: q.y, W, H}; cv.style.cursor = 'grabbing'; };
   if (onHandle(q)) { grab('tsize'); drag.cx = titleBox.x + titleBox.w / 2; drag.cy = titleBox.y + titleBox.h / 2; drag.d0 = Math.hypot(q.x - drag.cx, q.y - drag.cy) || 1; drag.s0 = S.tsc; return; }
   if (titleBox && inside(q, titleBox)) { grab('title'); return; }
+  if (calBox && inside(q, calBox)) { grab('cal'); return; }
   if (!inside(q, L.photo)) return;
   if (!p) { file.click(); return; }
   roomToMove(p, L.photo); grab('photo'); drag.r = L.photo; draw();
@@ -1786,11 +1799,15 @@ cv.addEventListener('pointermove', e => {
   const q = pt(e);
   if (!drag) {
     const L = layout(...dims(), S.m);
-    cv.style.cursor = onHandle(q) ? 'nwse-resize' : titleBox && inside(q, titleBox) ? 'move' : inside(q, L.photo) ? (photos[S.m] ? 'grab' : 'pointer') : '';
+    cv.style.cursor = onHandle(q) ? 'nwse-resize' : titleBox && inside(q, titleBox) ? 'move' : calBox && inside(q, calBox) ? 'move' : inside(q, L.photo) ? (photos[S.m] ? 'grab' : 'pointer') : '';
     return;
   }
   const dx = q.x - drag.x, dy = q.y - drag.y; drag.x = q.x; drag.y = q.y;
   if (drag.kind === 'tsize') { S.tsc = clamp(drag.s0 * Math.hypot(q.x - drag.cx, q.y - drag.cy) / drag.d0, .4, 2.2); draw(); return; }
+  if (drag.kind === 'cal') { // move, then keep only the part of the move that fitted
+    const o = S.calOff || {x: 0, y: 0}; S.calOff = {x: o.x + dx / drag.W, y: o.y + dy / drag.H};
+    const sh = layout(drag.W, drag.H, S.m).shift; S.calOff = {x: sh.x / drag.W, y: sh.y / drag.H}; draw(); return;
+  }
   if (drag.kind === 'title') { const o = S.toff[S.title] || {x: 0, y: 0}; S.toff[S.title] = {x: o.x + dx / drag.W, y: o.y + dy / drag.H}; draw(); return; }
   const p = photos[S.m]; if (!p) return;
   panBy(p, drag.r, dx, dy); draw();
@@ -1799,6 +1816,7 @@ const end = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if
 cv.addEventListener('dblclick', e => {
   const q = pt(e);
   if (titleBox && inside(q, titleBox)) { delete S.toff[S.title]; S.tsc = 1; store(); draw(); }
+  else if (calBox && inside(q, calBox)) { S.calOff = null; store(); draw(); }
   else if (inside(q, frame())) resetPhoto();
 });
 cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
