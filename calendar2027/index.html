@@ -6,7 +6,7 @@
 <title>2027 照片月曆產生器</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Sans+JP:wght@400;500;700&family=Noto+Serif+TC:wght@500;600;700&family=Noto+Serif+JP:wght@500;600;700&family=Shippori+Mincho:wght@500;600;700&family=Outfit:wght@400;500;700&family=Cormorant+Garamond:wght@500;600;700&family=Playfair+Display:wght@600;700&family=M+PLUS+Rounded+1c:wght@500;700&family=Zen+Maru+Gothic:wght@500;700&family=Huninn&family=Klee+One:wght@400;600&family=LXGW+WenKai+TC:wght@400;700&family=Josefin+Sans:wght@500;600;700&family=Orbitron:wght@500;600;700&family=Special+Elite&family=Cinzel:wght@400;500;600;700&family=Poiret+One&family=Fredoka:wght@500;600;700&family=Oswald:wght@300;400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Sans+JP:wght@400;500;700&family=Noto+Serif+TC:wght@500;600;700&family=Noto+Serif+JP:wght@500;600;700&family=Shippori+Mincho:wght@500;600;700&family=Outfit:wght@400;500;700&family=Cormorant+Garamond:wght@500;600;700&family=Playfair+Display:wght@600;700&family=M+PLUS+Rounded+1c:wght@500;700&family=Zen+Maru+Gothic:wght@500;700&family=Huninn&family=Klee+One:wght@400;600&family=LXGW+WenKai+TC:wght@400;700&family=Josefin+Sans:wght@500;600;700&family=Orbitron:wght@500;600;700&family=Special+Elite&family=Cinzel:wght@400;500;600;700&family=Poiret+One&family=Fredoka:wght@500;600;700&family=Oswald:wght@300;400;500&display=swap">
 <style>
 /* VOICE: a calm photo-print counter; exact about sizes, friendly in tone.
    IDEA: the finished card or wallpaper sits on a light table — the output is the hero.
@@ -22,6 +22,12 @@ header>div:first-child{flex:1 1 320px}
 .uim{flex:none;background:var(--card)}
 .uim button{padding:0 12px;min-height:36px;white-space:nowrap}
 .sl{margin:14px 0 6px}
+.nbox{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.nfonts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.nfonts button{min-height:56px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px}
+.nfonts button em{font-style:normal;font-size:19px;line-height:1.1;white-space:nowrap;overflow:hidden;max-width:100%}
+.nfonts button small{font:12px "Noto Sans TC";color:var(--mute)}
+.nfonts button[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
 h1{font-size:clamp(28px,4vw,40px);line-height:1.08;margin:0 0 6px;text-wrap:balance}
 h1 b{color:var(--acc)}
 .sub{margin:0;color:var(--mute);font-size:15px}
@@ -198,7 +204,18 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:30px}
         <label class="lab sl" for="bopq">月曆底色濃度 <span id="bopv">100%</span></label>
         <input type="range" id="bopq" min="0" max="100" step="5" value="100">
         <p class="tip">調低會讓照片透到月曆底下；底色很淡時，月曆文字會自動加柔和陰影。</p></div>
-      <div class="step"><h2><b>4</b>下載</h2>
+      <div class="step"><h2><b>4</b>角色名稱</h2>
+        <label class="chk"><input type="checkbox" data-c="nameOn"> 在畫面上加角色名稱</label>
+        <div data-show="nameOn=true" class="nbox">
+          <input type="text" id="nText" maxlength="40" placeholder="例如：Y'shtola Rhul" aria-label="角色名稱">
+          <div class="nfonts" id="nFonts" role="group" aria-label="名稱字體"></div>
+          <div class="seg" data-k="ncol" role="group" aria-label="名稱顏色"><button data-v="white">白字</button><button data-v="black">黑字</button></div>
+          <label class="lab" for="nsz">大小 <span id="nszv">100%</span></label>
+          <input type="range" id="nsz" min="40" max="300" step="5" value="100">
+          <button class="btn" id="nReset" style="width:100%">名稱位置重設</button>
+          <p class="tip">預設放在照片區的中下方。在預覽上直接拖曳名字移動、滾輪縮放、雙擊回到中下。</p>
+        </div></div>
+      <div class="step"><h2><b>5</b>下載</h2>
         <p class="tip">按預覽下方的「下載這張」或「下載全部月份（ZIP）」。</p></div>
     </div>
     <div id="adv" hidden>
@@ -454,7 +471,12 @@ const FONTS = {
 };
 const FXS = [['grain','雜訊'],['soft','柔美'],['glow','光暈'],['vignette','暗角'],['bw','黑白'],['warm','暖陽'],['cool','冷調'],['fade','褪色'],['contrast','高對比']];
 const TITLES = {none:'無', ffzone:'FF14 地區標題', ffduty:'FF14 章節橫幅', movie:'電影片名', cyber:'賽博龐克', detective:'偵探解謎', jazz:'爵士經典', cute:'清新可愛', magazine:'雜誌封面', vertical:'和風直書'};
-let titleBox = null, sigBox = null, crBox = null, calBox = null;
+let titleBox = null, sigBox = null, crBox = null, calBox = null, nameBox = null;
+const NFONTS = { // character-name lettering: family, weight, letter spacing (× size), size factor, side ornaments
+  cinzel:{n:'碑文', f:'"Cinzel","Noto Serif TC","Noto Serif JP",serif', w:'600', ls:.14, k:1, orn:true},
+  script:{n:'草寫', f:'"Great Vibes","LXGW WenKai TC","Klee One",cursive', w:'400', ls:0, k:1.45, orn:false},
+  serif:{n:'優雅', f:'"Cormorant Garamond","Noto Serif TC","Noto Serif JP",serif', w:'italic 600', ls:.04, k:1.15, orn:true}
+};
 const PLAT = {none:'', ig:'IG', x:'X', threads:'Threads', fb:'FB', yt:'YouTube', twitch:'Twitch', bsky:'Bluesky', plurk:'Plurk', baha:'巴哈'};
 const PRESETS = [
   ['simple','簡約',{theme:'classic',pal:'auto',font:'modern',title:'none',fx:[],layout:'split',style:'simple'}],
@@ -475,7 +497,7 @@ const OUT = {
 /* ---------- state ---------- */
 const S = {m:0,out:'card',card:'ibon',desk:'fhd',dw:1920,dh:1080,pw:1179,ph:2556,orient:'p',layout:'split',side:'r',op:70,glass:true,theme:'classic',fx:[],fxs:60,title:'none',toff:{},tsc:1,spos:null,ssz:.2,sop:100,scol:'orig',sigbg:false,crName:'',crShowName:true,crSocial:'',crPlat:'none',crFF:false,crpos:null,crsz:1,crcol:'white',ttext:'',tcol:'auto',preset:'simple',adv:false,tcolc:'#e8c26a',hdrMin:true,
   style:'simple',lines:true,pal:'auto',custom:{bg:'#f6f1e7',ink:'#2a2622',sun:'#c0392b',sat:'#2f5f9e'},font:'modern',lang:'zh',hreg:'tw',
-  holName:true,wk:0,border:0,caption:'',guide:true,fit:'cover',auto:false,view:'one',tone:'light',bop:100};
+  holName:true,wk:0,border:0,caption:'',guide:true,fit:'cover',auto:false,view:'one',tone:'light',bop:100,nameOn:false,ntext:'',nfont:'cinzel',ncol:'white',nsz:1,npos:null};
 let notes = {};
 try { const sv = JSON.parse(localStorage.getItem('cal2027v2') || '{}') || {}; if (!('glass' in sv)) { delete sv.pal; delete sv.op; } Object.assign(S, sv); notes = JSON.parse(localStorage.getItem('cal2027notes') || '{}') || {}; } catch (e) {}
 if (!(S.m >= 0 && S.m <= 12)) S.m = 0;
@@ -1292,6 +1314,28 @@ function drawSig(c, W, H, L) {
   c.drawImage(img, cx - sw / 2, cy - sh / 2, sw, sh); c.restore();
   return {x: cx - sw / 2, y: cy - sh / 2, w: sw, h: sh};
 }
+/* ---------- character name: centred on its anchor, default lower middle ---------- */
+function drawName(c, W, H, L) {
+  const t = (S.ntext || '').trim(); if (!S.nameOn || !t) return null;
+  const F = NFONTS[S.nfont] || NFONTS.cinzel, Z = Math.min(W, H) * .045 * F.k * (S.nsz || 1);
+  const fa = freeArea(W, H, L); // default: lower middle of the photo area, clear of the calendar
+  const cx = S.npos ? S.npos.x * W : fa.x + fa.w / 2, cy = S.npos ? S.npos.y * H : fa.y + fa.h * .88;
+  const light = S.ncol !== 'black', rgbS = light ? '255,250,240' : '24,22,20';
+  c.save(); c.font = `${F.w} ${Z}px ${F.f}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+  if ('letterSpacing' in c) c.letterSpacing = `${Z * F.ls}px`;
+  const tw = c.measureText(t).width;
+  c.shadowColor = light ? 'rgba(0,0,0,.55)' : 'rgba(255,255,255,.65)'; c.shadowBlur = Z * .28 * RK;
+  c.fillStyle = `rgb(${rgbS})`; c.fillText(t, cx + Z * F.ls / 2, cy);
+  let hw = tw / 2;
+  if (F.orn) { // thin fading rules with a small diamond on each side
+    c.shadowBlur = Z * .12 * RK; const g = Z * .5, L2 = Math.max(Z * 1.4, tw * .25), th = Math.max(1, Z * .045);
+    fadeLine(c, cx - hw - g, cx - hw - g - L2, cy, th, rgbS, .9); fadeLine(c, cx + hw + g, cx + hw + g + L2, cy, th, rgbS, .9);
+    diamond(c, cx - hw - g * .55, cy, Z * .09, `rgb(${rgbS})`); diamond(c, cx + hw + g * .55, cy, Z * .09, `rgb(${rgbS})`);
+    hw += g + L2;
+  }
+  c.restore();
+  return {x: cx - hw, y: cy - Z * .75, w: hw * 2, h: Z * 1.5};
+}
 /* ---------- credit lines: character name, social handle, FFXIV notice ---------- */
 function drawCredit(c, W, H, L) {
   const lines = [], name = (S.crName || '').trim(), soc = (S.crSocial || '').trim();
@@ -1409,9 +1453,10 @@ function renderNow(c, W, H, m, guides, k) {
   c.restore();
   if (S.theme === 'film') grain(c, {x: 0, y: 0, w: W, h: H}, .07, 'overlay');
   if (S.theme === 'hand') grain(c, {x: 0, y: 0, w: W, h: H}, .05, 'multiply');
-  const sbox = drawSig(c, W, H, L), cbox = drawCredit(c, W, H, L);
+  const sbox = drawSig(c, W, H, L), cbox = drawCredit(c, W, H, L), nbox = drawName(c, W, H, L);
   if (guides) {
-    hits = []; titleBox = tbox; sigBox = crBox = null; calBox = S.out === 'desk' ? {...(L.panel || L.content)} : null;
+    hits = []; titleBox = tbox; sigBox = crBox = null; calBox = S.out === 'desk' ? {...(L.panel || L.content)} : null; nameBox = nbox;
+    if (nbox) { const px = CSSF / k; c.save(); c.setLineDash([5 * px, 4 * px]); c.lineWidth = 1.5 * px; c.strokeStyle = 'rgba(255,255,255,.75)'; c.strokeRect(nbox.x, nbox.y, nbox.w, nbox.h); c.restore(); }
     if (calBox) { const px = CSSF / k, b = calBox; c.save(); c.setLineDash([6 * px, 5 * px]); c.lineWidth = 1.5 * px; c.strokeStyle = rgba(P.sun, .8); c.strokeRect(b.x - 4 * px, b.y - 4 * px, b.w + 8 * px, b.h + 8 * px); c.restore(); }
     if (tbox) { const px = CSSF / k; c.save(); c.setLineDash([6 * px, 5 * px]); c.lineWidth = 1.5 * px; c.strokeStyle = 'rgba(255,255,255,.7)'; c.strokeRect(tbox.x, tbox.y, tbox.w, tbox.h);
       c.setLineDash([]); c.fillStyle = '#fff'; c.strokeStyle = '#cf3e2b'; c.lineWidth = 2.5 * px; c.beginPath(); c.arc(tbox.x + tbox.w, tbox.y + tbox.h, 9 * px, 0, 7); c.fill(); c.stroke(); c.restore(); }
@@ -1488,6 +1533,9 @@ function sync() {
   $('#sigCtl').hidden = !SIG; $('#sigDel').disabled = !SIG;
   $('#ssz').value = Math.round(S.ssz * 100); $('#sszv').textContent = Math.round(S.ssz * 100) + '%';
   $('#sop').value = S.sop; $('#sopv').textContent = S.sop + '%';
+  $$('#nFonts button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.nfont));
+  if (document.activeElement !== $('#nText')) $('#nText').value = S.ntext || '';
+  $('#nsz').value = Math.round((S.nsz || 1) * 100); $('#nszv').textContent = Math.round((S.nsz || 1) * 100) + '%';
   $('#crsz').value = Math.round(S.crsz * 100); $('#crszv').textContent = Math.round(S.crsz * 100) + '%';
   if (document.activeElement !== $('#crName')) $('#crName').value = S.crName;
   if (document.activeElement !== $('#crSocial')) $('#crSocial').value = S.crSocial;
@@ -1565,7 +1613,8 @@ const SAMPLE = '0123456789' + EN.join('') + Object.values(WD).flat().join('') + 
 async function loadFonts() {
   const F = FONTS[S.font], txt = SAMPLE + S.caption + Object.values(notes).join('');
   const others = [S.glob, ...Object.values(S.per)].filter(Boolean).flatMap(x => { const G = FONTS[x.font]; return G ? [G.lat, ...G.tc, ...G.ja] : []; });
-  const fams = [...new Set([F.lat, ...F.tc, ...F.ja, ...others, ...(S.theme === 'film' ? ['Orbitron'] : []),
+  const nameFams = S.nameOn ? ['Cinzel', 'Great Vibes', 'Cormorant Garamond', 'LXGW WenKai TC', 'Noto Serif TC'] : [];
+  const fams = [...new Set([F.lat, ...F.tc, ...F.ja, ...others, ...nameFams, ...(S.theme === 'film' ? ['Orbitron'] : []),
     ...(S.title !== 'none' ? ['Cormorant Garamond', 'Noto Serif TC', 'Noto Serif JP', 'Shippori Mincho', 'Josefin Sans', 'Playfair Display', 'Outfit', 'Noto Sans TC', 'Cinzel', 'Poiret One', 'Fredoka', 'Oswald', 'Special Elite', 'Orbitron', 'Zen Maru Gothic', 'Huninn', 'M PLUS Rounded 1c'] : [])])];
   try {
     await Promise.all(fams.flatMap(f => [F.lw, F.cw, 700].map(w => document.fonts.load(`${w} 40px "${f}"`, txt).catch(() => {}))));
@@ -1574,6 +1623,11 @@ async function loadFonts() {
 }
 
 /* ---------- build UI ---------- */
+$('#nFonts').innerHTML = Object.entries(NFONTS).map(([k, F]) => `<button data-v="${k}"><em style="font-family:${F.f.replace(/"/g, "'")};font-weight:${F.w.replace('italic ', '')};${F.w.startsWith('italic') ? 'font-style:italic;' : ''}${k === 'script' ? 'font-size:24px;' : ''}">Name</em><small>${F.n}</small></button>`).join('');
+$$('#nFonts button').forEach(b => b.addEventListener('click', () => { S.nfont = b.dataset.v; store(); draw(); const F = NFONTS[S.nfont]; document.fonts.load(`${F.w} 40px ${F.f}`, S.ntext || 'Name').then(draw, () => {}); }));
+$('#nText').addEventListener('input', e => { S.ntext = e.target.value; store(); draw(); const F = NFONTS[S.nfont] || NFONTS.cinzel; document.fonts.load(`${F.w} 40px ${F.f}`, S.ntext).then(draw, () => {}); });
+$('#nsz').addEventListener('input', e => { S.nsz = +e.target.value / 100; store(); draw(); });
+$('#nReset').addEventListener('click', () => { S.npos = null; S.nsz = 1; store(); draw(); });
 $('#perMon').addEventListener('change', e => {
   if (e.target.checked) { S.glob = styleSnap(); S.per[S.m] = styleSnap(); } // start from the shared style
   else { delete S.per[S.m]; Object.assign(S, S.glob); }
@@ -1775,6 +1829,7 @@ cv.addEventListener('pointerdown', e => {
   if (ptrs.size === 2 && p) { const m = midPt(); pinch = {d: m.d, z: p.zoom, r: L.photo}; drag = null; return; }
   const grab = kind => { drag = {kind, x: q.x, y: q.y, W, H}; cv.style.cursor = 'grabbing'; };
   if (onHandle(q)) { grab('tsize'); drag.cx = titleBox.x + titleBox.w / 2; drag.cy = titleBox.y + titleBox.h / 2; drag.d0 = Math.hypot(q.x - drag.cx, q.y - drag.cy) || 1; drag.s0 = S.tsc; return; }
+  if (nameBox && inside(q, nameBox)) { grab('name'); drag.ax = nameBox.x + nameBox.w / 2; drag.ay = nameBox.y + nameBox.h / 2; return; }
   if (titleBox && inside(q, titleBox)) { grab('title'); return; }
   if (calBox && inside(q, calBox)) { grab('cal'); return; }
   if (!inside(q, L.photo)) return;
@@ -1787,11 +1842,12 @@ cv.addEventListener('pointermove', e => {
   const q = pt(e);
   if (!drag) {
     const L = layout(...dims(), S.m);
-    cv.style.cursor = onHandle(q) ? 'nwse-resize' : titleBox && inside(q, titleBox) ? 'move' : calBox && inside(q, calBox) ? 'move' : inside(q, L.photo) ? (photos[S.m] ? 'grab' : 'pointer') : '';
+    cv.style.cursor = onHandle(q) ? 'nwse-resize' : nameBox && inside(q, nameBox) ? 'move' : titleBox && inside(q, titleBox) ? 'move' : calBox && inside(q, calBox) ? 'move' : inside(q, L.photo) ? (photos[S.m] ? 'grab' : 'pointer') : '';
     return;
   }
   const dx = q.x - drag.x, dy = q.y - drag.y; drag.x = q.x; drag.y = q.y;
   if (drag.kind === 'tsize') { S.tsc = clamp(drag.s0 * Math.hypot(q.x - drag.cx, q.y - drag.cy) / drag.d0, .4, 2.2); draw(); return; }
+  if (drag.kind === 'name') { drag.ax += dx; drag.ay += dy; S.npos = {x: clamp(drag.ax / drag.W), y: clamp(drag.ay / drag.H)}; draw(); return; }
   if (drag.kind === 'cal') { // move, then keep only the part of the move that fitted
     const o = S.calOff || {x: 0, y: 0}; S.calOff = {x: o.x + dx / drag.W, y: o.y + dy / drag.H};
     const sh = layout(drag.W, drag.H, S.m).shift; S.calOff = {x: sh.x / drag.W, y: sh.y / drag.H}; draw(); return;
@@ -1803,13 +1859,15 @@ cv.addEventListener('pointermove', e => {
 const end = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if (drag && drag.kind !== 'photo') store(); drag = null; cv.style.cursor = ''; };
 cv.addEventListener('dblclick', e => {
   const q = pt(e);
-  if (titleBox && inside(q, titleBox)) { delete S.toff[S.title]; S.tsc = 1; store(); draw(); }
+  if (nameBox && inside(q, nameBox)) { S.npos = null; store(); draw(); }
+  else if (titleBox && inside(q, titleBox)) { delete S.toff[S.title]; S.tsc = 1; store(); draw(); }
   else if (calBox && inside(q, calBox)) { S.calOff = null; store(); draw(); }
   else if (inside(q, frame())) resetPhoto();
 });
 cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
 cv.addEventListener('wheel', e => {
   const q = pt(e), f = Math.exp(-clamp(e.deltaY, -100, 100) * .0015); // smooth on trackpads, ~16% per mouse notch
+  if (nameBox && inside(q, nameBox)) { e.preventDefault(); S.nsz = clamp((S.nsz || 1) * f, .4, 3); store(); draw(); return; }
   if (titleBox && inside(q, titleBox)) { e.preventDefault(); S.tsc = clamp(S.tsc * f, .4, 2.2); store(); draw(); return; }
   const p = photos[S.m], r = frame();
   if (!p || !inside(q, r)) return;
