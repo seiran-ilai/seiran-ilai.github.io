@@ -23,6 +23,7 @@ header>div:first-child{flex:1 1 320px}
 .uim{flex:none;background:var(--card)}
 .uim button{padding:0 12px;min-height:36px;white-space:nowrap}
 .sl{margin:14px 0 6px}
+#bcolAuto[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
 .nbox{display:flex;flex-direction:column;gap:8px;margin-top:6px}
 .nfonts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .nfonts button{min-height:56px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px}
@@ -205,6 +206,13 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:30px}
         <label class="lab sl" for="bopq">月曆底色濃度 <span id="bopv">100%</span></label>
         <input type="range" id="bopq" min="0" max="100" step="5" value="100">
         <p class="tip">調低會讓照片透到月曆底下；底色很淡時，月曆文字會自動加柔和陰影。</p>
+        <div data-show="layout=split">
+          <label class="lab sl" for="bsz">底色大小 <span id="bszv">滿版</span></label>
+          <input type="range" id="bsz" min="0" max="100" step="5" value="100">
+          <p class="tip">100% 是滿版底色；調小會變成以月曆為中心的底色方塊，數字越小越貼近月曆，照片鋪滿整張。</p>
+        </div>
+        <span class="lab sl">底色顏色</span>
+        <div class="row"><button class="btn" id="bcolAuto" style="flex:1">依風格</button><input type="color" id="bcol" aria-label="自訂底色顏色" style="flex:1;height:46px;border:1.5px solid var(--line);border-radius:11px;padding:3px;background:var(--bg);cursor:pointer"></div>
         <span class="lab sl">月曆文字</span>
         <div class="seg" data-k="ink" role="group" aria-label="月曆文字顏色"><button data-v="auto">自動</button><button data-v="light">淺色字</button><button data-v="dark">深色字</button></div>
         <p class="tip">底色調淡、照片偏暗時選「淺色字」，照片偏亮時選「深色字」。</p>
@@ -217,7 +225,8 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:30px}
         <div data-show="nameOn=true" class="nbox">
           <input type="text" id="nText" maxlength="40" placeholder="例如：伊萊諾斯、Y'shtola Rhul" aria-label="角色名稱">
           <div class="nfonts" id="nFonts" role="group" aria-label="名稱字體"></div>
-          <div class="seg" data-k="ncol" role="group" aria-label="名稱顏色"><button data-v="white">白字</button><button data-v="black">黑字</button></div>
+          <div class="row"><div class="seg" data-k="ncol" role="group" aria-label="名稱顏色" style="flex:2"><button data-v="white">白字</button><button data-v="black">黑字</button></div>
+            <input type="color" id="ncolc" aria-label="自訂名稱顏色" title="自訂顏色" style="flex:1;height:46px;border:1.5px solid var(--line);border-radius:11px;padding:3px;background:var(--bg);cursor:pointer"></div>
           <label class="lab" for="nsz">大小 <span id="nszv">100%</span></label>
           <input type="range" id="nsz" min="40" max="300" step="5" value="100">
           <button class="btn" id="nReset" style="width:100%">名稱位置重設</button>
@@ -479,6 +488,16 @@ const FONTS = {
 };
 const FXS = [['grain','雜訊'],['soft','柔美'],['glow','光暈'],['vignette','暗角'],['bw','黑白'],['warm','暖陽'],['cool','冷調'],['fade','褪色'],['contrast','高對比']];
 const TITLES = {none:'無', ffzone:'FF14 地區標題', ffduty:'FF14 章節橫幅', movie:'電影片名', cyber:'賽博龐克', detective:'偵探解謎', jazz:'爵士經典', cute:'清新可愛', magazine:'雜誌封面', vertical:'和風直書'};
+let snapLines = null; // guide lines shown while a drag is snapped
+function snapBox(b, W, H) { // pull a box onto the canvas centre lines or safe-area edges when within ~10 screen px
+  const ins = layout(W, H, S.m).ins, th = 10 * CSSF / K;
+  const pick = (pos, size, a0, mid, a1) => { let best = null;
+    for (const [p, line, np] of [[pos, a0, a0], [pos + size / 2, mid, mid - size / 2], [pos + size, a1, a1 - size]]) { const d = Math.abs(p - line); if (d < th && (!best || d < best.d)) best = {d, line, np}; }
+    return best; };
+  const bx = pick(b.x, b.w, ins.l, W / 2, W - ins.r), by = pick(b.y, b.h, ins.t, H / 2, H - ins.b);
+  snapLines = bx || by ? {x: bx ? [bx.line] : [], y: by ? [by.line] : []} : null;
+  return {x: bx ? bx.np : b.x, y: by ? by.np : b.y};
+}
 let titleBox = null, sigBox = null, crBox = null, calBox = null, nameBox = null;
 const NFONTS = { // character-name lettering, all with Chinese and Latin: family, weight, letter spacing (× size), size factor, side ornaments
   ming:{n:'明體', f:'"Noto Serif TC","Noto Serif JP",serif', w:'700', ls:.12, k:1, orn:true},
@@ -493,7 +512,7 @@ const PRESETS = [
   ['stars','星空',{theme:'stars',pal:'theme',font:'serif',title:'none',fx:['cool'],layout:'split',style:'simple',feather:true}],
   ['cyber','霓虹夜城',{theme:'cyber',pal:'theme',font:'cyber',title:'cyber',tcol:'auto',fx:['glow'],layout:'overlay',glass:true,op:85,style:'simple'}]
 ];
-const BASE = {feather:false, bop:100, ink:'auto', orient:'p', op:70, glass:true, theme:'classic', fx:[], fxs:60, title:'none', tsc:1, tcol:'auto', ttext:'FINAL FANTASY XIV', hdrMin:true,
+const BASE = {feather:false, bop:100, bsz:100, bcol:'', ink:'auto', orient:'p', op:70, glass:true, theme:'classic', fx:[], fxs:60, title:'none', tsc:1, tcol:'auto', ttext:'FINAL FANTASY XIV', hdrMin:true,
   style:'simple', lines:true, pal:'auto', font:'modern', lang:'zh', hreg:'tw', holName:true, wk:0, border:0, caption:'', guide:true, fit:'cover', auto:false,
   spos:null, crpos:null, crName:'', crSocial:'', crFF:false, sigbg:false, scol:'orig', layout:'split'};
 const KAN = ['一','二','三','四','五','六','七','八','九','十','十一','十二'];
@@ -507,7 +526,7 @@ const OUT = {
 /* ---------- state ---------- */
 const S = {m:0,out:'card',card:'ibon',desk:'fhd',dw:1920,dh:1080,pw:1179,ph:2556,orient:'p',layout:'split',side:'r',op:70,glass:true,theme:'classic',fx:[],fxs:60,title:'none',toff:{},tsc:1,spos:null,ssz:.2,sop:100,scol:'orig',sigbg:false,crName:'',crShowName:true,crSocial:'',crPlat:'none',crFF:false,crpos:null,crsz:1,crcol:'white',ttext:'',tcol:'auto',preset:'simple',adv:false,tcolc:'#e8c26a',hdrMin:true,
   style:'simple',lines:true,pal:'auto',custom:{bg:'#f6f1e7',ink:'#2a2622',sun:'#c0392b',sat:'#2f5f9e'},font:'modern',lang:'zh',hreg:'tw',
-  holName:true,wk:0,border:0,caption:'',guide:true,fit:'cover',auto:false,view:'one',tone:'light',bop:100,nameOn:false,ntext:'',nfont:'ming',ncol:'white',nsz:1,npos:null,ink:'auto',csz:1};
+  holName:true,wk:0,border:0,caption:'',guide:true,fit:'cover',auto:false,view:'one',tone:'light',bop:100,nameOn:false,ntext:'',nfont:'ming',ncol:'white',nsz:1,npos:null,ink:'auto',csz:1,bsz:100,bcol:''};
 let notes = {};
 try { const sv = JSON.parse(localStorage.getItem('cal2027v2') || '{}') || {}; if (!('glass' in sv)) { delete sv.pal; delete sv.op; } Object.assign(S, sv); notes = JSON.parse(localStorage.getItem('cal2027notes') || '{}') || {}; } catch (e) {}
 if (!(S.m >= 0 && S.m <= 12)) S.m = 0;
@@ -525,7 +544,7 @@ let selDay = 1, hits = [];
 function applyPreset(id) { const pr = PRESETS.find(x => x[0] === id) || PRESETS[0], keep = S.tsc; Object.assign(S, BASE, pr[2]); if (keep > 0) S.tsc = keep; S.preset = pr[0]; if (!S.toff || typeof S.toff !== 'object') S.toff = {}; }
 applyPreset(S.preset); notes = {}; S.adv = false;
 // Per-month styles: S always holds the style being edited. S.glob is the shared style; S.per[m] a month's own style.
-const STYLE_KEYS = ['preset','theme','pal','custom','font','title','tcol','tcolc','ttext','tsc','hdrMin','fx','fxs','layout','glass','op','style','lines','feather','tone','bop','ink'];
+const STYLE_KEYS = ['preset','theme','pal','custom','font','title','tcol','tcolc','ttext','tsc','hdrMin','fx','fxs','layout','glass','op','style','lines','feather','tone','bop','ink','bsz','bcol'];
 const styleSnap = () => Object.fromEntries(STYLE_KEYS.map(k => [k, Array.isArray(S[k]) ? [...S[k]] : S[k] && typeof S[k] === 'object' ? {...S[k]} : S[k]]));
 S.per = {}; S.glob = styleSnap();
 const commit = () => { if (S.per[S.m]) S.per[S.m] = styleSnap(); else S.glob = styleSnap(); };
@@ -582,9 +601,11 @@ function pal(m = S.m) {
   const T = THEMES[S.theme], dark = S.tone === 'dark' || !!T.dark; // starry / neon themes are dark only
   const p = S.pal === 'custom' ? S.custom : S.pal === 'auto' ? (ph ? photoPal(ph, dark) : dark ? PAL.ink : PAL.paper)
     : (T.tones && T.tones[dark ? 'dark' : 'light']) || T.p || PAL[T.tp];
-  const R = {...p, mute: mix(p.ink, p.bg, .45), line: mix(p.ink, p.bg, .78)};
-  if (S.ink === 'light') Object.assign(R, {ink:'#ffffff', mute:'#eeeeee', sun:'#ff9d8f', sat:'#a8d2ff', line:'#d8d8d8'});
-  else if (S.ink === 'dark') Object.assign(R, {ink:'#151515', mute:'#3a3a3a', sun:'#c42e27', sat:'#1f52a0', line:'#4a4a4a'});
+  const bg = S.bcol || p.bg, R = {...p, bg, mute: mix(p.ink, bg, .45), line: mix(p.ink, bg, .78)};
+  let ink = S.ink;
+  if (S.bcol && ink === 'auto' && Math.abs(luma(p.ink) - luma(bg)) < .45) ink = luma(bg) < .5 ? 'light' : 'dark';
+  if (ink === 'light') Object.assign(R, {ink:'#ffffff', mute:'#eeeeee', sun:'#ff9d8f', sat:'#a8d2ff', line:'#d8d8d8'});
+  else if (ink === 'dark') Object.assign(R, {ink:'#151515', mute:'#3a3a3a', sun:'#c42e27', sat:'#1f52a0', line:'#4a4a4a'});
   return R;
 }
 function stack(kind) {
@@ -679,22 +700,27 @@ function layout(W, H, m) {
   }
   let shift = {x: 0, y: 0};
   {
-    const box = panel || content, see = !panel && p && S.bop < 100; // see-through split backing: free to roam
-    const R = panel || see ? {x0:ins.l, y0:ins.t, x1:W - ins.r, y1:H - ins.b}
-      : por ? {x0:ins.l, y0:photo.y + photo.h + 2 * u, x1:W - ins.r, y1:H - ins.b}
-      : photo.x > 1 ? {x0:ins.l, y0:ins.t, x1:photo.x - 2 * u, y1:H - ins.b}
-      : {x0:photo.x + photo.w + 2 * u, y0:ins.t, x1:W - ins.r, y1:H - ins.b};
+    const box = panel || content, R = {x0:ins.l, y0:ins.t, x1:W - ins.r, y1:H - ins.b}; // anywhere inside the safe area
     const o = S.calOff || {x: 0, y: 0};
     const nx = clamp(box.x + o.x * W, R.x0, Math.max(R.x0, R.x1 - box.w)), ny = clamp(box.y + o.y * H, R.y0, Math.max(R.y0, R.y1 - box.h));
     shift = {x: nx - box.x, y: ny - box.y};
     for (const r of [panel, content]) if (r) { r.x += shift.x; r.y += shift.y; }
   }
-  let seam = null, strip = null;
-  if (!panel && p && S.bop < 100) { // the photo runs under the calendar side, which gets a see-through backing
+  let seam = null, strip = null, splitPanel = false;
+  const bs = S.bsz == null ? 100 : S.bsz;
+  if (!panel && p && bs < 100) { // a colour block centred on the calendar, moving with it; photo fills the canvas
+    const pd = (2 + bs * .12) * u * sc; // margin around the calendar: snug at 0, roomy near 100
+    const r = {x:content.x - pd, y:content.y - pd, w:content.w + 2 * pd, h:content.h + 2 * pd};
+    const x0 = Math.max(0, r.x), y0 = Math.max(0, r.y), x1 = Math.min(W, r.x + r.w), y1 = Math.min(H, r.y + r.h);
+    const fx = r.x < 0 ? -r.x : r.x + r.w > W ? W - r.x - r.w : 0, fy = r.y < 0 ? -r.y : r.y + r.h > H ? H - r.y - r.h : 0;
+    if (r.w <= W && r.h <= H && (fx || fy)) { for (const z of [r, content]) { z.x += fx; z.y += fy; } shift = {x:shift.x + fx, y:shift.y + fy}; panel = r; }
+    else panel = {x:x0, y:y0, w:x1 - x0, h:y1 - y0};
+    splitPanel = true; photo = {x:b, y:b, w:W - 2 * b, h:H - 2 * b};
+  } else if (!panel && p && S.bop < 100) { // the photo runs under the calendar side, which gets a see-through backing
     seam = photo; photo = {x:b, y:b, w:W - 2 * b, h:H - 2 * b};
     strip = por ? {x:0, y:seam.y + seam.h, w:W, h:H - seam.y - seam.h} : seam.x > 1 ? {x:0, y:0, w:seam.x, h:H} : {x:seam.x + seam.w, y:0, w:W - seam.x - seam.w, h:H};
   }
-  return {u, photo, content, panel, ins, shift, seam, strip};
+  return {u, photo, content, panel, ins, shift, seam, strip, splitPanel};
 }
 
 /* ---------- drawing ---------- */
@@ -1341,11 +1367,14 @@ function drawName(c, W, H, L) {
   const t = (S.ntext || '').trim(); if (!S.nameOn || !t) return null;
   const F = NFONTS[S.nfont] || NFONTS.ming, Z = Math.min(W, H) * .045 * F.k * (S.nsz || 1);
   const fa = freeArea(W, H, L); // default: lower middle of the photo area, clear of the calendar
-  const cx = S.npos ? S.npos.x * W : fa.x + fa.w / 2, cy = S.npos ? S.npos.y * H : fa.y + fa.h * .88;
-  const light = S.ncol !== 'black', rgbS = light ? '255,250,240' : '24,22,20';
+  let cx = S.npos ? S.npos.x * W : fa.x + fa.w / 2, cy = S.npos ? S.npos.y * H : fa.y + fa.h * .88;
+  const hex = /^#[0-9a-f]{6}$/i.test(S.ncol) ? S.ncol : S.ncol === 'black' ? '#181614' : '#fffaf0'; // white, black or a picked colour
+  const light = luma(hex) > .5, rgbS = rgb(hex).join(',');
   c.save(); c.font = `${F.w} ${Z}px ${F.f}`; c.textAlign = 'center'; c.textBaseline = 'middle';
   if ('letterSpacing' in c) c.letterSpacing = `${Z * F.ls}px`;
   const tw = c.measureText(t).width;
+  { const half = tw / 2 + (F.orn ? Z * .5 + Math.max(Z * 1.4, tw * .25) : 0); // stay fully on the canvas
+    if (half * 2 < W) cx = clamp(cx, half, W - half); cy = clamp(cy, Z * .75, H - Z * .75); }
   c.shadowColor = light ? 'rgba(0,0,0,.55)' : 'rgba(255,255,255,.65)'; c.shadowBlur = Z * .28 * RK;
   c.fillStyle = `rgb(${rgbS})`; c.fillText(t, cx + Z * F.ls / 2, cy);
   if (F.thick) { c.shadowBlur = 0; c.lineJoin = 'round'; c.lineWidth = Z * F.thick; c.strokeStyle = `rgb(${rgbS})`; c.strokeText(t, cx + Z * F.ls / 2, cy); }
@@ -1439,14 +1468,14 @@ function renderNow(c, W, H, m, guides, k) {
     mg.addColorStop(0, 'rgba(0,0,0,0)'); mg.addColorStop(.35, 'rgba(0,0,0,.25)'); mg.addColorStop(1, 'rgba(0,0,0,1)'); x.fillStyle = mg; x.fillRect(0, 0, W, H);
     c.save(); c.beginPath(); c.rect(r.x - (lf ? 1.5 / RK : 0), r.y, r.w + (por ? 0 : 1.5 / RK), r.h + (por ? 1.5 / RK : 0)); c.clip(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = L.strip ? S.bop / 100 : 1; c.drawImage(o, 0, 0); c.restore(); // a hair past the photo edge so no seam line shows
   }
-  const glass = L.panel && ph && S.glass, soft = L.panel && ph && S.feather;
-  if (L.panel && (glass || S.op > 0)) {
+  const glass = L.panel && ph && S.glass && !L.splitPanel, soft = L.panel && ph && S.feather, pop = L.splitPanel ? S.bop : S.op;
+  if (L.panel && (glass || pop > 0)) {
     if (soft) { // a wide soft halo of the panel colour, so panel and photo melt together (shadow drawn from an off-canvas copy)
-      c.save(); c.shadowColor = rgba(P.bg, glass ? .9 : Math.min(.95, S.op / 100 + .1)); c.shadowBlur = 10 * L.u * k; c.shadowOffsetX = 1e4 * k;
+      c.save(); c.shadowColor = rgba(P.bg, glass ? .9 : Math.min(.95, pop / 100 + .1)); c.shadowBlur = 10 * L.u * k; c.shadowOffsetX = 1e4 * k;
       c.translate(-1e4, 0); c.fillStyle = '#000'; panelPath(c, L.panel, L.u); c.fill(); c.fill(); c.restore();
     }
     c.save(); if (!soft) { c.shadowColor = 'rgba(0,0,0,.22)'; c.shadowBlur = 5 * L.u * k; c.shadowOffsetY = 1.2 * L.u * k; }
-    c.fillStyle = P.bg; c.globalAlpha = glass ? 1 : S.op / 100; panelPath(c, L.panel, L.u); c.fill(); c.restore();
+    c.fillStyle = P.bg; c.globalAlpha = glass ? 1 : pop / 100; panelPath(c, L.panel, L.u); c.fill(); c.restore();
     if (glass) {
       // frosted glass: the photo behind the panel, heavily blurred (downscale twice, then scale back up)
       const a = document.createElement('canvas'); a.width = Math.max(8, Math.round(W / 8)); a.height = Math.max(8, Math.round(H / 8));
@@ -1455,7 +1484,7 @@ function renderNow(c, W, H, m, guides, k) {
       const bx = b.getContext('2d'); bx.imageSmoothingQuality = 'high'; bx.drawImage(a, 0, 0, b.width, b.height);
       c.save(); panelPath(c, L.panel, L.u); c.clip();
       c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(b, 0, 0, W, H);
-      c.globalAlpha = S.op / 100; c.fillStyle = P.bg; c.fillRect(L.panel.x, L.panel.y, L.panel.w, L.panel.h);
+      c.globalAlpha = pop / 100; c.fillStyle = P.bg; c.fillRect(L.panel.x, L.panel.y, L.panel.w, L.panel.h);
       c.restore();
     }
     if (deco) { c.save(); panelPath(c, L.panel, L.u); c.clip(); decor(c, L.panel, P, L.u, m, L.content); c.restore(); }
@@ -1469,7 +1498,7 @@ function renderNow(c, W, H, m, guides, k) {
   }
   const tbox = renderTitle(c, W, H, L, m, P);
   c.save();
-  if ((L.panel && S.op < 45 && !(glass && S.op >= 25)) || (L.strip && S.bop < 45)) { // faint backing: a halo in the opposite tone of the text
+  if ((L.panel && pop < 45 && !(glass && pop >= 25)) || (L.strip && S.bop < 45)) { // faint backing: a halo in the opposite tone of the text
     const lt = luma(P.ink) > .5; c.shadowColor = lt ? 'rgba(0,0,0,.8)' : 'rgba(255,255,255,.9)'; c.shadowBlur = (S.ink === 'auto' ? 1.4 : 1.8) * L.u * k;
   }
   if (S.theme === 'cyber') { c.shadowColor = rgba(P.sat, .55); c.shadowBlur = .8 * L.u * k; }
@@ -1481,6 +1510,8 @@ function renderNow(c, W, H, m, guides, k) {
   const sbox = drawSig(c, W, H, L), cbox = drawCredit(c, W, H, L), nbox = drawName(c, W, H, L);
   if (guides) {
     hits = []; titleBox = tbox; sigBox = crBox = null; calBox = {...(L.panel || L.content)}; nameBox = nbox;
+    if (snapLines) { const px = CSSF / k; c.save(); c.strokeStyle = '#ff2bd6'; c.lineWidth = 1.5 * px; c.beginPath();
+      snapLines.x.forEach(x => { c.moveTo(x, 0); c.lineTo(x, H); }); snapLines.y.forEach(y => { c.moveTo(0, y); c.lineTo(W, y); }); c.stroke(); c.restore(); }
     if (nbox) { const px = CSSF / k; c.save(); c.setLineDash([5 * px, 4 * px]); c.lineWidth = 1.5 * px; c.strokeStyle = 'rgba(255,255,255,.75)'; c.strokeRect(nbox.x, nbox.y, nbox.w, nbox.h); c.restore(); }
     if (calBox) { const px = CSSF / k, b = calBox; c.save(); c.setLineDash([6 * px, 5 * px]); c.lineWidth = 1.5 * px; c.strokeStyle = rgba(P.sun, .8); c.strokeRect(b.x - 4 * px, b.y - 4 * px, b.w + 8 * px, b.h + 8 * px); c.restore(); }
     if (tbox) { const px = CSSF / k; c.save(); c.setLineDash([6 * px, 5 * px]); c.lineWidth = 1.5 * px; c.strokeStyle = 'rgba(255,255,255,.7)'; c.strokeRect(tbox.x, tbox.y, tbox.w, tbox.h);
@@ -1560,6 +1591,8 @@ function sync() {
   $('#sop').value = S.sop; $('#sopv').textContent = S.sop + '%';
   $$('#nFonts button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.nfont));
   if (document.activeElement !== $('#nText')) $('#nText').value = S.ntext || '';
+  if (document.activeElement !== $('#ncolc')) $('#ncolc').value = /^#[0-9a-f]{6}$/i.test(S.ncol) ? S.ncol : S.ncol === 'black' ? '#181614' : '#fffaf0';
+  $('#ncolc').style.outline = /^#/.test(S.ncol) ? '2px solid var(--acc)' : '';
   $('#nsz').value = Math.round((S.nsz || 1) * 100); $('#nszv').textContent = Math.round((S.nsz || 1) * 100) + '%';
   $('#crsz').value = Math.round(S.crsz * 100); $('#crszv').textContent = Math.round(S.crsz * 100) + '%';
   if (document.activeElement !== $('#crName')) $('#crName').value = S.crName;
@@ -1570,6 +1603,8 @@ function sync() {
   $('#bd').value = S.border; $('#bv').textContent = S.border + ' mm';
   $('#op').value = S.op; $('#opv').textContent = S.op + '%';
   { const v = S.layout === 'overlay' ? S.op : S.bop; $('#bopq').value = v; $('#bopv').textContent = v + '%'; }
+  $('#bcolAuto').setAttribute('aria-pressed', !S.bcol); if (document.activeElement !== $('#bcol')) $('#bcol').value = pal().bg;
+  { const v = S.bsz == null ? 100 : S.bsz; $('#bsz').value = v; $('#bszv').textContent = v === 100 ? '滿版' : v + '%'; }
   $('#csz').value = Math.round((S.csz || 1) * 100); $('#cszv').textContent = Math.round((S.csz || 1) * 100) + '%';
   $$('#months button').forEach((b, i) => {
     b.setAttribute('aria-current', i === S.m); b.classList.toggle('has', !!photos[i]); b.classList.toggle('own', !!S.per[i]);
@@ -1657,6 +1692,7 @@ $$('#nFonts button').forEach(b => b.addEventListener('click', () => {
   document.fonts.load(`${F.w} 40px ${F.f}`, S.ntext || 'Name').then(() => { if (F.big) say(''); draw(); }, () => say('字型載入失敗，請檢查網路後再選一次。'));
 }));
 $('#nText').addEventListener('input', e => { S.ntext = e.target.value; store(); draw(); const F = NFONTS[S.nfont] || NFONTS.ming; document.fonts.load(`${F.w} 40px ${F.f}`, S.ntext).then(draw, () => {}); });
+$('#ncolc').addEventListener('input', e => { S.ncol = e.target.value; store(); draw(); });
 $('#nsz').addEventListener('input', e => { S.nsz = +e.target.value / 100; store(); draw(); });
 $('#nReset').addEventListener('click', () => { S.npos = null; S.nsz = 1; store(); draw(); });
 $('#perMon').addEventListener('change', e => {
@@ -1743,6 +1779,9 @@ $('#cw').addEventListener('change', cust); $('#chh').addEventListener('change', 
 $$('[data-c]').forEach(i => i.addEventListener('change', () => { S[i.dataset.c] = i.checked; store(); draw(); }));
 $('#bd').addEventListener('input', e => { S.border = +e.target.value; store(); draw(); });
 $('#op').addEventListener('input', e => { S.op = +e.target.value; store(); draw(); });
+$('#bcol').addEventListener('input', e => { S.bcol = e.target.value; store(); draw(); });
+$('#bcolAuto').addEventListener('click', () => { S.bcol = ''; store(); draw(); });
+$('#bsz').addEventListener('input', e => { S.bsz = +e.target.value; store(); draw(); });
 $('#csz').addEventListener('input', e => { S.csz = +e.target.value / 100; store(); draw(); });
 $('#calReset').addEventListener('click', () => { S.calOff = null; S.csz = 1; store(); draw(); });
 $('#bopq').addEventListener('input', e => { if (S.layout === 'overlay') S.op = +e.target.value; else S.bop = +e.target.value; store(); draw(); });
@@ -1862,9 +1901,10 @@ cv.addEventListener('pointerdown', e => {
   if (ptrs.size === 2 && p) { const m = midPt(); pinch = {d: m.d, z: p.zoom, r: L.photo}; drag = null; return; }
   const grab = kind => { drag = {kind, x: q.x, y: q.y, W, H}; cv.style.cursor = 'grabbing'; };
   if (onHandle(q)) { grab('tsize'); drag.cx = titleBox.x + titleBox.w / 2; drag.cy = titleBox.y + titleBox.h / 2; drag.d0 = Math.hypot(q.x - drag.cx, q.y - drag.cy) || 1; drag.s0 = S.tsc; return; }
-  if (nameBox && inside(q, nameBox)) { grab('name'); drag.ax = nameBox.x + nameBox.w / 2; drag.ay = nameBox.y + nameBox.h / 2; return; }
-  if (titleBox && inside(q, titleBox)) { grab('title'); return; }
-  if (calBox && inside(q, calBox)) { grab('cal'); return; }
+  const grabBox = (kind, box, off0) => { grab(kind); drag.box = {...box}; drag.box0 = {...box}; drag.off0 = off0; };
+  if (nameBox && inside(q, nameBox)) { grabBox('name', nameBox, null); return; }
+  if (titleBox && inside(q, titleBox)) { grabBox('title', titleBox, {...(S.toff[S.title] || {x: 0, y: 0})}); return; }
+  if (calBox && inside(q, calBox)) { grabBox('cal', calBox, {x: L.shift.x / W, y: L.shift.y / H}); return; }
   if (!inside(q, L.photo)) return;
   if (!p) { file.click(); return; }
   roomToMove(p, L.photo); grab('photo'); drag.r = L.photo; draw();
@@ -1880,16 +1920,18 @@ cv.addEventListener('pointermove', e => {
   }
   const dx = q.x - drag.x, dy = q.y - drag.y; drag.x = q.x; drag.y = q.y;
   if (drag.kind === 'tsize') { S.tsc = clamp(drag.s0 * Math.hypot(q.x - drag.cx, q.y - drag.cy) / drag.d0, .4, 2.2); draw(); return; }
-  if (drag.kind === 'name') { drag.ax += dx; drag.ay += dy; S.npos = {x: clamp(drag.ax / drag.W), y: clamp(drag.ay / drag.H)}; draw(); return; }
-  if (drag.kind === 'cal') { // move, then keep only the part of the move that fitted
-    const o = S.calOff || {x: 0, y: 0}; S.calOff = {x: o.x + dx / drag.W, y: o.y + dy / drag.H};
-    const sh = layout(drag.W, drag.H, S.m).shift; S.calOff = {x: sh.x / drag.W, y: sh.y / drag.H}; draw(); return;
+  if (drag.box) { // name, title, calendar: follow the pointer, snapping to guides
+    drag.box.x += dx; drag.box.y += dy;
+    const sn = snapBox(drag.box, drag.W, drag.H), mx = sn.x - drag.box0.x, my = sn.y - drag.box0.y;
+    if (drag.kind === 'name') S.npos = {x: clamp((drag.box0.x + drag.box0.w / 2 + mx) / drag.W), y: clamp((drag.box0.y + drag.box0.h / 2 + my) / drag.H)};
+    else if (drag.kind === 'title') S.toff[S.title] = {x: drag.off0.x + mx / drag.W, y: drag.off0.y + my / drag.H};
+    else S.calOff = {x: drag.off0.x + mx / drag.W, y: drag.off0.y + my / drag.H};
+    draw(); return;
   }
-  if (drag.kind === 'title') { const o = S.toff[S.title] || {x: 0, y: 0}; S.toff[S.title] = {x: o.x + dx / drag.W, y: o.y + dy / drag.H}; draw(); return; }
   const p = photos[S.m]; if (!p) return;
   panBy(p, drag.r, dx, dy); draw();
 });
-const end = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if (drag && drag.kind !== 'photo') store(); drag = null; cv.style.cursor = ''; };
+const end = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if (drag && drag.kind !== 'photo') store(); drag = null; cv.style.cursor = ''; if (snapLines) { snapLines = null; draw(); } };
 cv.addEventListener('dblclick', e => {
   const q = pt(e);
   if (nameBox && inside(q, nameBox)) { S.npos = null; store(); draw(); }
