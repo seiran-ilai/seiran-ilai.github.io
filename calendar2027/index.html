@@ -194,7 +194,10 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:30px}
         <span class="lab sl">深淺</span>
         <div class="seg" data-k="tone" role="group" aria-label="月曆深淺"><button data-v="light">☀ 淺色</button><button data-v="dark">☾ 深色</button></div>
         <p class="tip" id="toneTip" hidden>星空和霓虹夜城只有深色。</p>
-        <label class="chk"><input type="checkbox" data-c="feather"> 月曆與照片交界淡化</label></div>
+        <label class="chk"><input type="checkbox" data-c="feather"> 月曆與照片交界淡化</label>
+        <label class="lab sl" for="bopq">月曆底色濃度 <span id="bopv">100%</span></label>
+        <input type="range" id="bopq" min="0" max="100" step="5" value="100">
+        <p class="tip">調低會讓照片透到月曆底下；底色很淡時，月曆文字會自動加柔和陰影。</p></div>
       <div class="step"><h2><b>4</b>下載</h2>
         <p class="tip">按預覽下方的「下載這張」或「下載全部月份（ZIP）」。</p></div>
     </div>
@@ -458,7 +461,7 @@ const PRESETS = [
   ['stars','星空',{theme:'stars',pal:'theme',font:'serif',title:'none',fx:['cool'],layout:'split',style:'simple',feather:true}],
   ['cyber','霓虹夜城',{theme:'cyber',pal:'theme',font:'cyber',title:'cyber',tcol:'auto',fx:['glow'],layout:'overlay',glass:true,op:85,style:'simple'}]
 ];
-const BASE = {feather:false, orient:'p', op:70, glass:true, theme:'classic', fx:[], fxs:60, title:'none', tsc:1, tcol:'auto', ttext:'FINAL FANTASY XIV', hdrMin:true,
+const BASE = {feather:false, bop:100, orient:'p', op:70, glass:true, theme:'classic', fx:[], fxs:60, title:'none', tsc:1, tcol:'auto', ttext:'FINAL FANTASY XIV', hdrMin:true,
   style:'simple', lines:true, pal:'auto', font:'modern', lang:'zh', hreg:'tw', holName:true, wk:0, border:0, caption:'', guide:true, fit:'cover', auto:false,
   spos:null, crpos:null, crName:'', crSocial:'', crFF:false, sigbg:false, scol:'orig', layout:'split'};
 const KAN = ['一','二','三','四','五','六','七','八','九','十','十一','十二'];
@@ -472,7 +475,7 @@ const OUT = {
 /* ---------- state ---------- */
 const S = {m:0,out:'card',card:'ibon',desk:'fhd',dw:1920,dh:1080,pw:1179,ph:2556,orient:'p',layout:'split',side:'r',op:70,glass:true,theme:'classic',fx:[],fxs:60,title:'none',toff:{},tsc:1,spos:null,ssz:.2,sop:100,scol:'orig',sigbg:false,crName:'',crShowName:true,crSocial:'',crPlat:'none',crFF:false,crpos:null,crsz:1,crcol:'white',ttext:'',tcol:'auto',preset:'simple',adv:false,tcolc:'#e8c26a',hdrMin:true,
   style:'simple',lines:true,pal:'auto',custom:{bg:'#f6f1e7',ink:'#2a2622',sun:'#c0392b',sat:'#2f5f9e'},font:'modern',lang:'zh',hreg:'tw',
-  holName:true,wk:0,border:0,caption:'',guide:true,fit:'cover',auto:false,view:'one',tone:'light'};
+  holName:true,wk:0,border:0,caption:'',guide:true,fit:'cover',auto:false,view:'one',tone:'light',bop:100};
 let notes = {};
 try { const sv = JSON.parse(localStorage.getItem('cal2027v2') || '{}') || {}; if (!('glass' in sv)) { delete sv.pal; delete sv.op; } Object.assign(S, sv); notes = JSON.parse(localStorage.getItem('cal2027notes') || '{}') || {}; } catch (e) {}
 if (!(S.m >= 0 && S.m <= 12)) S.m = 0;
@@ -490,7 +493,7 @@ let selDay = 1, hits = [];
 function applyPreset(id) { const pr = PRESETS.find(x => x[0] === id) || PRESETS[0], keep = S.tsc; Object.assign(S, BASE, pr[2]); if (keep > 0) S.tsc = keep; S.preset = pr[0]; if (!S.toff || typeof S.toff !== 'object') S.toff = {}; }
 applyPreset(S.preset); notes = {}; S.adv = false;
 // Per-month styles: S always holds the style being edited. S.glob is the shared style; S.per[m] a month's own style.
-const STYLE_KEYS = ['preset','theme','pal','custom','font','title','tcol','tcolc','ttext','tsc','hdrMin','fx','fxs','layout','glass','op','style','lines','feather','tone'];
+const STYLE_KEYS = ['preset','theme','pal','custom','font','title','tcol','tcolc','ttext','tsc','hdrMin','fx','fxs','layout','glass','op','style','lines','feather','tone','bop'];
 const styleSnap = () => Object.fromEntries(STYLE_KEYS.map(k => [k, Array.isArray(S[k]) ? [...S[k]] : S[k] && typeof S[k] === 'object' ? {...S[k]} : S[k]]));
 S.per = {}; S.glob = styleSnap();
 const commit = () => { if (S.per[S.m]) S.per[S.m] = styleSnap(); else S.glob = styleSnap(); };
@@ -642,7 +645,12 @@ function layout(W, H, m) {
     shift = {x: nx - box.x, y: ny - box.y};
     for (const r of [panel, content]) if (r) { r.x += shift.x; r.y += shift.y; }
   }
-  return {u, photo, content, panel, ins, shift};
+  let seam = null, strip = null;
+  if (!panel && p && S.bop < 100) { // the photo runs under the calendar side, which gets a see-through backing
+    seam = photo; photo = {x:b, y:b, w:W - 2 * b, h:H - 2 * b};
+    strip = por ? {x:0, y:seam.y + seam.h, w:W, h:H - seam.y - seam.h} : seam.x > 1 ? {x:0, y:0, w:seam.x, h:H} : {x:seam.x + seam.w, y:0, w:W - seam.x - seam.w, h:H};
+  }
+  return {u, photo, content, panel, ins, shift, seam, strip};
 }
 
 /* ---------- drawing ---------- */
@@ -1011,7 +1019,7 @@ function applyFX(c, r) {
 
 /* ---------- title designs (drawn on the part of the photo the calendar doesn't cover; draggable) ---------- */
 function freeArea(W, H, L) {
-  const f = {...L.photo}, p = L.panel;
+  const f = {...(L.seam || L.photo)}, p = L.panel;
   if (p) { if (p.w > W * .6) f.h = p.y - f.y; else if (p.x > W / 2) f.w = p.x - f.x; else { f.w = f.x + f.w - (p.x + p.w); f.x = p.x + p.w; } }
   const x0 = Math.max(f.x, L.ins.l) + 2 * L.u, y0 = Math.max(f.y, L.ins.t) + 2 * L.u;
   const x1 = Math.min(f.x + f.w, W - L.ins.r) - 2 * L.u, y1 = Math.min(f.y + f.h, H - L.ins.b) - 2 * L.u;
@@ -1324,7 +1332,7 @@ function renderNow(c, W, H, m, guides, k) {
   c.fillStyle = P.bg; c.fillRect(0, 0, W, H);
   if (S.theme === 'cyber') { c.fillStyle = rgba(P.sat, .07); for (let x = 0; x < W; x += 6 * L.u) c.fillRect(x, 0, Math.max(1, .1 * L.u), H); for (let y = 0; y < H; y += 6 * L.u) c.fillRect(0, y, W, Math.max(1, .1 * L.u)); }
   const deco = DECOR.includes(S.theme);
-  if (deco && !L.panel) { // decorate the calendar side of a split layout
+  if (deco && !L.panel && !L.strip) { // decorate the calendar side of a split layout
     const pr = L.photo, pb = pr.y + pr.h, prr = pr.x + pr.w;
     decor(c, H > W ? {x: 0, y: pb, w: W, h: H - pb} : pr.x > 1 ? {x: 0, y: 0, w: pr.x, h: H} : {x: prr, y: 0, w: W - prr, h: H}, P, L.u, m, L.content);
   }
@@ -1338,8 +1346,14 @@ function renderNow(c, W, H, m, guides, k) {
     else stamp = {x: L.panel.x + L.panel.w + 4 * u, y: L.panel.y + L.panel.h, align: 'left'};
     photoFX(c, pr, u, m, stamp);
   }
+  if (L.strip) {
+    const o = layer(1, c.canvas.width, c.canvas.height), x = o.getContext('2d'), st = L.strip; x.setTransform(RK, 0, 0, RK, 0, 0);
+    x.fillStyle = P.bg; x.fillRect(st.x, st.y, st.w, st.h);
+    if (deco) decor(x, st, P, L.u, m, L.content);
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = S.bop / 100; c.drawImage(o, 0, 0); c.restore();
+  }
   if (S.feather && ph && !L.panel) { // fade the photo into the calendar side
-    const r = L.photo, u = L.u, por = H > W, starry = S.theme === 'stars';
+    const r = L.seam || L.photo, u = L.u, por = H > W, starry = S.theme === 'stars';
     // the long fade toward the calendar: paint the same night sky on a layer, mask it with a ramp, lay it over the photo
     const lf = !por && r.x > 1; // calendar on the left: fade the photo's left edge instead
     const f = por ? r.h * .38 : r.w * .38, reg = por ? {x: 0, y: r.y + r.h, w: W, h: H - r.y - r.h} : lf ? {x: 0, y: 0, w: r.x, h: H} : {x: r.x + r.w, y: 0, w: W - r.x - r.w, h: H};
@@ -1356,7 +1370,7 @@ function renderNow(c, W, H, m, guides, k) {
     x.globalAlpha = 1; x.globalCompositeOperation = 'destination-in';
     const mg = por ? x.createLinearGradient(0, r.y + r.h - f, 0, r.y + r.h) : lf ? x.createLinearGradient(r.x + f, 0, r.x, 0) : x.createLinearGradient(r.x + r.w - f, 0, r.x + r.w, 0);
     mg.addColorStop(0, 'rgba(0,0,0,0)'); mg.addColorStop(.35, 'rgba(0,0,0,.25)'); mg.addColorStop(1, 'rgba(0,0,0,1)'); x.fillStyle = mg; x.fillRect(0, 0, W, H);
-    c.save(); c.beginPath(); c.rect(r.x - (lf ? 1.5 / RK : 0), r.y, r.w + (por ? 0 : 1.5 / RK), r.h + (por ? 1.5 / RK : 0)); c.clip(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(o, 0, 0); c.restore(); // a hair past the photo edge so no seam line shows
+    c.save(); c.beginPath(); c.rect(r.x - (lf ? 1.5 / RK : 0), r.y, r.w + (por ? 0 : 1.5 / RK), r.h + (por ? 1.5 / RK : 0)); c.clip(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = L.strip ? S.bop / 100 : 1; c.drawImage(o, 0, 0); c.restore(); // a hair past the photo edge so no seam line shows
   }
   const glass = L.panel && ph && S.glass, soft = L.panel && ph && S.feather;
   if (L.panel && (glass || S.op > 0)) {
@@ -1388,7 +1402,7 @@ function renderNow(c, W, H, m, guides, k) {
   }
   const tbox = renderTitle(c, W, H, L, m, P);
   c.save();
-  if (L.panel && S.op < 45 && !(glass && S.op >= 25)) { c.shadowColor = rgba(P.bg, .9); c.shadowBlur = 1.4 * L.u * k; }
+  if ((L.panel && S.op < 45 && !(glass && S.op >= 25)) || (L.strip && S.bop < 45)) { c.shadowColor = rgba(P.bg, .9); c.shadowBlur = 1.4 * L.u * k; }
   if (S.theme === 'cyber') { c.shadowColor = rgba(P.sat, .55); c.shadowBlur = .8 * L.u * k; }
   const rec = guides ? [] : null;
   if (m === 12) drawYear(c, L.content, P, L.u); else drawMonth(c, L.content, m, P, L.u, rec);
@@ -1482,6 +1496,7 @@ function sync() {
   const P = pal(); $$('[data-cc]').forEach(i => { i.value = P[i.dataset.cc]; });
   $('#bd').value = S.border; $('#bv').textContent = S.border + ' mm';
   $('#op').value = S.op; $('#opv').textContent = S.op + '%';
+  { const v = S.layout === 'overlay' ? S.op : S.bop; $('#bopq').value = v; $('#bopv').textContent = v + '%'; }
   $$('#months button').forEach((b, i) => {
     b.setAttribute('aria-current', i === S.m); b.classList.toggle('has', !!photos[i]); b.classList.toggle('own', !!S.per[i]);
     b.style.backgroundImage = photos[i] ? `url("${photos[i].url}")` : '';
@@ -1643,6 +1658,7 @@ $('#cw').addEventListener('change', cust); $('#chh').addEventListener('change', 
 $$('[data-c]').forEach(i => i.addEventListener('change', () => { S[i.dataset.c] = i.checked; store(); draw(); }));
 $('#bd').addEventListener('input', e => { S.border = +e.target.value; store(); draw(); });
 $('#op').addEventListener('input', e => { S.op = +e.target.value; store(); draw(); });
+$('#bopq').addEventListener('input', e => { if (S.layout === 'overlay') S.op = +e.target.value; else S.bop = +e.target.value; store(); draw(); });
 const cap = $('#cap'); cap.value = S.caption;
 cap.addEventListener('input', () => { S.caption = cap.value; store(); draw(); loadFonts(); });
 $('#zoom').addEventListener('input', e => setZoom(+e.target.value));
