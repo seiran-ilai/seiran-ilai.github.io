@@ -6,8 +6,9 @@
 <title>2027 照片月曆產生器</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cactus+Classical+Serif&family=Yuji+Boku&family=LXGW+Marker+Gothic&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Sans+JP:wght@400;500;700&family=Noto+Serif+TC:wght@500;600;700&family=Noto+Serif+JP:wght@500;600;700&family=Shippori+Mincho:wght@500;600;700&family=Outfit:wght@400;500;700&family=Cormorant+Garamond:wght@500;600;700&family=Playfair+Display:wght@600;700&family=M+PLUS+Rounded+1c:wght@500;700&family=Zen+Maru+Gothic:wght@500;700&family=Huninn&family=Klee+One:wght@400;600&family=LXGW+WenKai+TC:wght@400;700&family=Josefin+Sans:wght@500;600;700&family=Orbitron:wght@500;600;700&family=Special+Elite&family=Cinzel:wght@400;500;600;700&family=Poiret+One&family=Fredoka:wght@500;600;700&family=Oswald:wght@300;400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cactus+Classical+Serif&family=LXGW+Marker+Gothic&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Sans+JP:wght@400;500;700&family=Noto+Serif+TC:wght@500;600;700&family=Noto+Serif+JP:wght@500;600;700&family=Shippori+Mincho:wght@500;600;700&family=Outfit:wght@400;500;700&family=Cormorant+Garamond:wght@500;600;700&family=Playfair+Display:wght@600;700&family=M+PLUS+Rounded+1c:wght@500;700&family=Zen+Maru+Gothic:wght@500;700&family=Huninn&family=Klee+One:wght@400;600&family=LXGW+WenKai+TC:wght@400;700&family=Josefin+Sans:wght@500;600;700&family=Orbitron:wght@500;600;700&family=Special+Elite&family=Cinzel:wght@400;500;600;700&family=Poiret+One&family=Fredoka:wght@500;600;700&family=Oswald:wght@300;400;500&display=swap">
 <style>
+@font-face{font-family:"ChenYuluoyan";src:url("https://cdn.jsdelivr.net/gh/Chenyu-otf/chenyuluoyan_thin@6e36815b0bec9f4f948298698d00b27a5f0b65c1/ChenYuluoyan-2.0-Thin.ttf") format("truetype");font-display:swap}
 /* VOICE: a calm photo-print counter; exact about sizes, friendly in tone.
    IDEA: the finished card or wallpaper sits on a light table — the output is the hero.
    PICTURE: live canvas preview, draggable photo, clickable days for notes.
@@ -482,10 +483,9 @@ let titleBox = null, sigBox = null, crBox = null, calBox = null, nameBox = null;
 const NFONTS = { // character-name lettering, all with Chinese and Latin: family, weight, letter spacing (× size), size factor, side ornaments
   ming:{n:'明體', f:'"Noto Serif TC","Noto Serif JP",serif', w:'700', ls:.12, k:1, orn:true},
   classic:{n:'古典', f:'"Cactus Classical Serif","Noto Serif TC",serif', w:'400', ls:.1, k:1.05, orn:true},
-  kai:{n:'楷書', f:'"LXGW WenKai TC","Noto Serif TC",serif', w:'700', ls:.08, k:1.05, orn:false},
-  brush:{n:'毛筆', f:'"Yuji Boku","LXGW WenKai TC",serif', w:'400', ls:.06, k:1.15, orn:false},
-  marker:{n:'手寫', f:'"LXGW Marker Gothic","LXGW WenKai TC",sans-serif', w:'400', ls:.06, k:1.1, orn:false},
-  round:{n:'圓體', f:'"Huninn","Noto Sans TC",sans-serif', w:'400', ls:.06, k:1, orn:false}
+  round:{n:'粉圓', f:'"Huninn","Noto Sans TC",sans-serif', w:'400', ls:.06, k:1, orn:false},
+  luoyan:{n:'落雁', f:'"ChenYuluoyan","LXGW WenKai TC",serif', w:'400', ls:.04, k:1.25, orn:false, thick:.04, big:true},
+  marker:{n:'手寫', f:'"LXGW Marker Gothic","LXGW WenKai TC",sans-serif', w:'400', ls:.06, k:1.1, orn:false}
 };
 const PLAT = {none:'', ig:'IG', x:'X', threads:'Threads', fb:'FB', yt:'YouTube', twitch:'Twitch', bsky:'Bluesky', plurk:'Plurk', baha:'巴哈'};
 const PRESETS = [
@@ -1348,6 +1348,7 @@ function drawName(c, W, H, L) {
   const tw = c.measureText(t).width;
   c.shadowColor = light ? 'rgba(0,0,0,.55)' : 'rgba(255,255,255,.65)'; c.shadowBlur = Z * .28 * RK;
   c.fillStyle = `rgb(${rgbS})`; c.fillText(t, cx + Z * F.ls / 2, cy);
+  if (F.thick) { c.shadowBlur = 0; c.lineJoin = 'round'; c.lineWidth = Z * F.thick; c.strokeStyle = `rgb(${rgbS})`; c.strokeText(t, cx + Z * F.ls / 2, cy); }
   let hw = tw / 2;
   if (F.orn) { // thin fading rules with a small diamond on each side
     c.shadowBlur = Z * .12 * RK; const g = Z * .5, L2 = Math.max(Z * 1.4, tw * .25), th = Math.max(1, Z * .045);
@@ -1638,7 +1639,7 @@ const SAMPLE = '0123456789' + EN.join('') + Object.values(WD).flat().join('') + 
 async function loadFonts() {
   const F = FONTS[S.font], txt = SAMPLE + S.caption + Object.values(notes).join('');
   const others = [S.glob, ...Object.values(S.per)].filter(Boolean).flatMap(x => { const G = FONTS[x.font]; return G ? [G.lat, ...G.tc, ...G.ja] : []; });
-  const nameFams = S.nameOn ? ['Noto Serif TC', 'Cactus Classical Serif', 'LXGW WenKai TC', 'Yuji Boku', 'LXGW Marker Gothic', 'Huninn'] : [];
+  const nameFams = S.nameOn && NFONTS[S.nfont] ? [NFONTS[S.nfont].f.match(/"([^"]+)"/)[1]] : [];
   const fams = [...new Set([F.lat, ...F.tc, ...F.ja, ...others, ...nameFams, ...(S.theme === 'film' ? ['Orbitron'] : []),
     ...(S.title !== 'none' ? ['Cormorant Garamond', 'Noto Serif TC', 'Noto Serif JP', 'Shippori Mincho', 'Josefin Sans', 'Playfair Display', 'Outfit', 'Noto Sans TC', 'Cinzel', 'Poiret One', 'Fredoka', 'Oswald', 'Special Elite', 'Orbitron', 'Zen Maru Gothic', 'Huninn', 'M PLUS Rounded 1c'] : [])])];
   try {
@@ -1648,9 +1649,13 @@ async function loadFonts() {
 }
 
 /* ---------- build UI ---------- */
-$('#nFonts').innerHTML = Object.entries(NFONTS).map(([k, F]) => `<button data-v="${k}"><em style="font-family:${F.f.replace(/"/g, "'")};font-weight:${F.w.replace('italic ', '')};${F.w.startsWith('italic') ? 'font-style:italic;' : ''}">名字 Aa</em><small>${F.n}</small></button>`).join('');
+$('#nFonts').innerHTML = Object.entries(NFONTS).map(([k, F]) => `<button data-v="${k}"><em style="font-family:${(F.big ? F.f.replace(/^"[^"]+",/, '') : F.f).replace(/"/g, "'")};font-weight:${F.w.replace('italic ', '')};${F.w.startsWith('italic') ? 'font-style:italic;' : ''}">名字 Aa</em><small>${F.n}</small></button>`).join('');
 if (!NFONTS[S.nfont]) S.nfont = 'ming'; // older saved choices (Latin-only fonts) fall back
-$$('#nFonts button').forEach(b => b.addEventListener('click', () => { S.nfont = b.dataset.v; store(); draw(); const F = NFONTS[S.nfont]; document.fonts.load(`${F.w} 40px ${F.f}`, S.ntext || 'Name').then(draw, () => {}); }));
+$$('#nFonts button').forEach(b => b.addEventListener('click', () => {
+  S.nfont = b.dataset.v; store(); draw(); const F = NFONTS[S.nfont];
+  if (F.big && !document.fonts.check(`${F.w} 40px ${F.f}`, S.ntext || '名')) say('落雁體字型檔比較大，第一次載入需要幾秒…');
+  document.fonts.load(`${F.w} 40px ${F.f}`, S.ntext || 'Name').then(() => { if (F.big) say(''); draw(); }, () => say('字型載入失敗，請檢查網路後再選一次。'));
+}));
 $('#nText').addEventListener('input', e => { S.ntext = e.target.value; store(); draw(); const F = NFONTS[S.nfont] || NFONTS.ming; document.fonts.load(`${F.w} 40px ${F.f}`, S.ntext).then(draw, () => {}); });
 $('#nsz').addEventListener('input', e => { S.nsz = +e.target.value / 100; store(); draw(); });
 $('#nReset').addEventListener('click', () => { S.npos = null; S.nsz = 1; store(); draw(); });
