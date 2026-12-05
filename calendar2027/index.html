@@ -1198,7 +1198,7 @@ function tLayer(c, i, r) { // offscreen layer sharing c's transform; with r (use
 }
 function tPut(c, o, glow, blur) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); if (glow) { c.shadowColor = glow; c.shadowBlur = blur; } c.drawImage(o, o._bx || 0, o._by || 0); c.restore(); }
 const tArea = (f, Z) => ({x: f.x - Z * 2.5, y: f.y - Z * 2.5, w: f.w + Z * 5, h: f.h + Z * 5});
-function splitNum(t) { const w = t.trim().split(/\s+/), last = w[w.length - 1]; return w.length > 1 && /^[IVXLC]+$/.test(last) ? [w.slice(0, -1).join(' '), last] : [t.trim(), null]; }
+function splitNum(t) { return [t.trim(), null]; } // titles stay on one line (user asked not to move a trailing roman numeral to a second line)
 function lineTxt(x, txt, X, Y, ls) { if ('letterSpacing' in x) x.letterSpacing = ls + 'px'; x.fillText(txt, X + ls / 2, Y); }
 let FORGE_FONT = '"Metamorphous","Cinzel",serif';
 const DESIGNS = {
