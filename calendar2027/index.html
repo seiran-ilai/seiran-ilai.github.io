@@ -6,7 +6,7 @@
 <title>2027 照片月曆產生器</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cactus+Classical+Serif&family=LXGW+Marker+Gothic&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Sans+JP:wght@400;500;700&family=Noto+Serif+TC:wght@500;600;700&family=Noto+Serif+JP:wght@500;600;700&family=Shippori+Mincho:wght@500;600;700&family=Outfit:wght@400;500;700&family=Cormorant+Garamond:wght@500;600;700&family=Playfair+Display:wght@600;700&family=M+PLUS+Rounded+1c:wght@500;700&family=Zen+Maru+Gothic:wght@500;700&family=Huninn&family=Klee+One:wght@400;600&family=LXGW+WenKai+TC:wght@400;700&family=Josefin+Sans:wght@500;600;700&family=Orbitron:wght@500;600;700&family=Special+Elite&family=Cinzel:wght@400;500;600;700&family=Poiret+One&family=Fredoka:wght@500;600;700&family=Oswald:wght@300;400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cactus+Classical+Serif&family=LXGW+Marker+Gothic&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Sans+JP:wght@400;500;700&family=Noto+Serif+TC:wght@500;600;700&family=Noto+Serif+JP:wght@500;600;700&family=Shippori+Mincho:wght@500;600;700&family=Outfit:wght@400;500;700&family=Cormorant+Garamond:wght@500;600;700&family=Playfair+Display:wght@400;600;700&family=Metamorphous&family=New+Rocker&family=Cinzel+Decorative:wght@700&family=M+PLUS+Rounded+1c:wght@500;700&family=Zen+Maru+Gothic:wght@500;700&family=Huninn&family=Klee+One:wght@400;600&family=LXGW+WenKai+TC:wght@400;700&family=Josefin+Sans:wght@500;600;700&family=Orbitron:wght@500;600;700&family=Special+Elite&family=Cinzel:wght@400;500;600;700&family=Poiret+One&family=Fredoka:wght@500;600;700&family=Oswald:wght@300;400;500&display=swap">
 <style>
 @font-face{font-family:"ChenYuluoyan";src:url("https://cdn.jsdelivr.net/gh/Chenyu-otf/chenyuluoyan_thin@6e36815b0bec9f4f948298698d00b27a5f0b65c1/ChenYuluoyan-2.0-Thin.ttf") format("truetype");font-display:swap}
 /* VOICE: a calm photo-print counter; exact about sizes, friendly in tone.
@@ -24,7 +24,6 @@ header>div:first-child{flex:1 1 320px}
 .uim button{padding:0 12px;min-height:36px;white-space:nowrap}
 .sl{margin:14px 0 6px}
 #bcolAuto[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
-.nbox{display:flex;flex-direction:column;gap:8px;margin-top:6px}
 .nfonts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .nfonts button{min-height:56px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px}
 .nfonts button em{font-style:normal;font-size:19px;line-height:1.1;white-space:nowrap;overflow:hidden;max-width:100%}
@@ -65,8 +64,28 @@ h1 b{color:var(--acc)}
 .warn:empty,#msg:empty{display:none}
 .dl{display:flex;gap:8px;width:100%;flex-wrap:wrap}
 .panel{background:var(--card);border-radius:18px;padding:10px 18px 18px;display:flex;flex-direction:column;gap:6px}
-.quick{display:flex;flex-direction:column;gap:18px;padding:8px 0 6px}
-.step h2{display:flex;align-items:center;gap:10px;font-size:17px;margin:0 0 10px}
+.quick{display:flex;flex-direction:column;padding:2px 0 6px}
+.step{border-bottom:1.5px solid var(--line)}
+.step:last-child{border-bottom:0}
+.step>summary,.sub>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;min-height:52px}
+.step>summary::-webkit-details-marker,.sub>summary::-webkit-details-marker{display:none}
+.step>summary::after,.sub>summary::after{content:"";flex:none;width:8px;height:8px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);margin:0 6px 4px 0;transition:transform .15s}
+.step[open]>summary::after,.sub[open]>summary::after{transform:rotate(-135deg);margin-bottom:-2px}
+.step h2{display:flex;align-items:center;gap:10px;font-size:17px;margin:0;flex:none}
+.sum{flex:1;min-width:0;text-align:right;font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.step[open] .sum{visibility:hidden}
+.sbody{display:flex;flex-direction:column;gap:8px}
+.step>.sbody{padding:0 0 18px}
+.sub{border:1.5px solid var(--line);border-radius:12px;padding:0 12px;margin-top:4px}
+.sub>summary{min-height:44px;font:700 14px "Noto Sans TC";color:var(--ink);justify-content:space-between}
+.sub>.sbody{padding:0 0 14px}
+.sub.off{opacity:.45}.sub.off>summary{cursor:not-allowed}
+.tpick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tpick button{position:relative;min-height:62px;border-radius:10px;border:2px solid var(--line);cursor:pointer;padding:8px 10px;display:flex;flex-direction:column;justify-content:space-between;gap:4px;text-align:left;overflow:hidden}
+.tpick button em{font-style:normal;white-space:nowrap;line-height:1.1}
+.tpick button small{font:600 12px "Noto Sans TC";opacity:.85}
+.tpick button[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+@media(prefers-reduced-motion:reduce){.step>summary::after,.sub>summary::after{transition:none}}
 .step h2 b{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--acc);color:var(--accInk);font:700 14px "Outfit"}
 .presets{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px}
 .presets.wide{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
@@ -188,52 +207,70 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:30px}
 
   <aside class="panel">
     <div class="quick">
-      <div class="step"><h2><b>1</b>輸出成</h2>
+      <details class="step" data-s="1"><summary><h2><b>1</b>輸出成</h2><span class="sum" id="sum1"></span></summary><div class="sbody">
         <div class="seg" data-k="out"><button data-v="card">ibon 明信片</button><button data-v="desk">電腦桌布</button></div>
-        <select id="size2" aria-label="尺寸" style="margin-top:8px"></select>
-        <div class="seg" data-k="side" data-show="out=desk" style="margin-top:8px" role="group" aria-label="月曆位置"><button data-v="l">月曆在左</button><button data-v="r">月曆在右</button></div></div>
-      <div class="step"><h2><b>2</b>放照片</h2>
+        <select id="size2" aria-label="尺寸"></select>
+        <div class="seg" data-k="side" data-show="out=desk" role="group" aria-label="月曆位置"><button data-v="l">月曆在左</button><button data-v="r">月曆在右</button></div>
+      </div></details>
+      <details class="step" data-s="2"><summary><h2><b>2</b>放照片</h2><span class="sum" id="sum2"></span></summary><div class="sbody">
         <button class="btn pri" id="up2" style="width:100%">選照片（可一次選 12 張）</button>
-        <p class="tip" id="qcount"></p></div>
-      <div class="step"><h2><b>3</b>選風格</h2>
+        <p class="tip" id="qcount"></p>
+      </div></details>
+      <details class="step" data-s="3"><summary><h2><b>3</b>選風格</h2><span class="sum" id="sum3"></span></summary><div class="sbody">
         <div class="presets" id="presets"></div>
-        <label class="chk own" style="margin-top:10px"><input type="checkbox" id="perMon"> <span>只有 <b id="perLab">1 月</b> 用不同風格</span></label>
+        <label class="chk own"><input type="checkbox" id="perMon"> <span>只有 <b id="perLab">1 月</b> 用不同風格</span></label>
         <p class="tip" id="perTip"></p>
-        <span class="lab sl">深淺</span>
+        <span class="lab">深淺</span>
         <div class="seg" data-k="tone" role="group" aria-label="月曆深淺"><button data-v="light">☀ 淺色</button><button data-v="dark">☾ 深色</button></div>
         <p class="tip" id="toneTip" hidden>星空和霓虹夜城只有深色。</p>
-        <label class="chk"><input type="checkbox" data-c="feather"> 月曆與照片交界淡化</label>
-        <label class="lab sl" for="bopq">月曆底色濃度 <span id="bopv">100%</span></label>
-        <input type="range" id="bopq" min="0" max="100" step="5" value="100">
-        <p class="tip">調低會讓照片透到月曆底下；底色很淡時，月曆文字會自動加柔和陰影。</p>
-        <div data-show="layout=split">
-          <label class="lab sl" for="bsz">底色大小 <span id="bszv">滿版</span></label>
-          <input type="range" id="bsz" min="0" max="100" step="5" value="100">
-          <p class="tip">100% 是滿版底色；調小會變成以月曆為中心的底色方塊，數字越小越貼近月曆，照片鋪滿整張。</p>
-        </div>
-        <span class="lab sl">底色顏色</span>
-        <div class="row"><button class="btn" id="bcolAuto" style="flex:1">依風格</button><input type="color" id="bcol" aria-label="自訂底色顏色" style="flex:1;height:46px;border:1.5px solid var(--line);border-radius:11px;padding:3px;background:var(--bg);cursor:pointer"></div>
-        <span class="lab sl">月曆文字</span>
-        <div class="seg" data-k="ink" role="group" aria-label="月曆文字顏色"><button data-v="auto">自動</button><button data-v="light">淺色字</button><button data-v="dark">深色字</button></div>
-        <p class="tip">底色調淡、照片偏暗時選「淺色字」，照片偏亮時選「深色字」。</p>
-        <label class="lab sl" for="csz">月曆大小 <span id="cszv">100%</span></label>
-        <input type="range" id="csz" min="50" max="150" step="5" value="100">
-        <button class="btn" id="calReset" style="width:100%;margin-top:6px">月曆位置與大小重設</button>
-        <p class="tip">也可以在預覽上直接拖曳月曆（虛線框）移動、滾輪縮放、雙擊回到原位。</p></div>
-      <div class="step"><h2><b>4</b>角色名稱</h2>
+        <label class="chk"><input type="checkbox" id="titleOn"> 加上電影感標題</label>
+        <details class="sub" data-sub="title" id="titleSub"><summary>電影感標題</summary><div class="sbody">
+          <div class="tpick" id="tpick" role="group" aria-label="標題樣式"></div>
+          <div class="sbody">
+            <label class="lab" for="qttext">標題文字</label>
+            <input type="text" id="qttext" maxlength="40" placeholder="留空＝月份英文">
+            <p class="tip">在預覽上拖曳標題移動、拉右下角圓點縮放、雙擊還原。</p>
+          </div>
+        </div></details>
+        <details class="sub" data-sub="cal"><summary>月曆樣式</summary><div class="sbody">
+          <span class="lab">月曆文字</span>
+          <div class="seg" data-k="ink" role="group" aria-label="月曆文字顏色"><button data-v="auto">自動</button><button data-v="light">淺色字</button><button data-v="dark">深色字</button></div>
+          <p class="tip">底色調淡、照片偏暗時選「淺色字」，照片偏亮時選「深色字」。</p>
+          <label class="lab" for="csz">月曆大小 <span id="cszv">100%</span></label>
+          <input type="range" id="csz" min="50" max="150" step="5" value="100">
+          <button class="btn" id="calReset" style="width:100%">月曆位置與大小重設</button>
+          <p class="tip">也可以在預覽上直接拖曳月曆（虛線框）移動、滾輪縮放、雙擊回到原位。</p>
+          <label class="chk"><input type="checkbox" data-c="feather"> 月曆與照片交界淡化</label>
+          <label class="lab" for="bopq">月曆底色濃度 <span id="bopv">100%</span></label>
+          <input type="range" id="bopq" min="0" max="100" step="5" value="100">
+          <p class="tip">調低會讓照片透到月曆底下；底色很淡時，月曆文字會自動加柔和陰影。</p>
+          <div data-show="layout=split" class="sbody">
+            <label class="lab" for="bsz">底色大小 <span id="bszv">滿版</span></label>
+            <input type="range" id="bsz" min="0" max="100" step="5" value="100">
+            <p class="tip">100% 是滿版底色；調小會變成以月曆為中心的底色方塊，數字越小越貼近月曆，照片鋪滿整張。</p>
+          </div>
+          <span class="lab">底色顏色</span>
+          <div class="row"><button class="btn" id="bcolAuto" style="flex:1">依風格</button><input type="color" id="bcol" aria-label="自訂底色顏色" style="flex:1;height:46px;border:1.5px solid var(--line);border-radius:11px;padding:3px;background:var(--bg);cursor:pointer"></div>
+        </div></details>
+      </div></details>
+      <details class="step" data-s="4"><summary><h2><b>4</b>角色名稱</h2><span class="sum" id="sum4"></span></summary><div class="sbody">
         <label class="chk"><input type="checkbox" data-c="nameOn"> 在畫面上加角色名稱</label>
-        <div data-show="nameOn=true" class="nbox">
+        <div data-show="nameOn=true" class="sbody">
           <input type="text" id="nText" maxlength="40" placeholder="例如：伊萊諾斯、Y'shtola Rhul" aria-label="角色名稱">
-          <div class="nfonts" id="nFonts" role="group" aria-label="名稱字體"></div>
-          <div class="row"><div class="seg" data-k="ncol" role="group" aria-label="名稱顏色" style="flex:2"><button data-v="white">白字</button><button data-v="black">黑字</button></div>
-            <input type="color" id="ncolc" aria-label="自訂名稱顏色" title="自訂顏色" style="flex:1;height:46px;border:1.5px solid var(--line);border-radius:11px;padding:3px;background:var(--bg);cursor:pointer"></div>
-          <label class="lab" for="nsz">大小 <span id="nszv">100%</span></label>
-          <input type="range" id="nsz" min="40" max="300" step="5" value="100">
-          <button class="btn" id="nReset" style="width:100%">名稱位置重設</button>
+          <details class="sub" data-sub="name"><summary>名字樣式</summary><div class="sbody">
+            <div class="nfonts" id="nFonts" role="group" aria-label="名稱字體"></div>
+            <div class="row"><div class="seg" data-k="ncol" role="group" aria-label="名稱顏色" style="flex:2"><button data-v="white">白字</button><button data-v="black">黑字</button></div>
+              <input type="color" id="ncolc" aria-label="自訂名稱顏色" title="自訂顏色" style="flex:1;height:46px;border:1.5px solid var(--line);border-radius:11px;padding:3px;background:var(--bg);cursor:pointer"></div>
+            <label class="lab" for="nsz">大小 <span id="nszv">100%</span></label>
+            <input type="range" id="nsz" min="40" max="300" step="5" value="100">
+            <button class="btn" id="nReset" style="width:100%">名稱位置重設</button>
+          </div></details>
           <p class="tip">預設放在照片區的中下方。在預覽上直接拖曳名字移動、滾輪縮放、雙擊回到中下。</p>
-        </div></div>
-      <div class="step"><h2><b>5</b>下載</h2>
-        <p class="tip">按預覽下方的「下載這張」或「下載全部月份（ZIP）」。</p></div>
+        </div>
+      </div></details>
+      <details class="step" data-s="5"><summary><h2><b>5</b>下載</h2><span class="sum"></span></summary><div class="sbody">
+        <p class="tip">按預覽下方的「下載這張」或「下載全部月份（ZIP）」。</p>
+      </div></details>
     </div>
     <div id="adv" hidden>
    <details class="grp" data-g="0" open>
@@ -473,7 +510,11 @@ const THEMES = {
   classic:{n:'經典',pal:'auto',tp:'paper',font:'modern'},
   stars:{n:'星辰',pal:'theme',font:'serif',dark:1,tones:{dark:{bg:'#0b0d24',ink:'#f3f0ff',sun:'#ffb86b',sat:'#a6c8ff'}, light:{bg:'#eef0f9',ink:'#1c2148',sun:'#c8563a',sat:'#3a5bb5'}}},
   hand:{n:'手繪',pal:'theme',tp:'oat',font:'hand'},
-  cyber:{n:'賽博龐克',pal:'theme',font:'cyber',dark:1,tones:{dark:{bg:'#0b0618',ink:'#e8f7ff',sun:'#ff2bd6',sat:'#00e5ff'}, light:{bg:'#f4f1fb',ink:'#1a1030',sun:'#d4108f',sat:'#0086b0'}}}, film:{n:'復古底片',pal:'theme',tp:'film',font:'type'}
+  cyber:{n:'賽博龐克',pal:'theme',font:'cyber',dark:1,tones:{dark:{bg:'#0b0618',ink:'#e8f7ff',sun:'#ff2bd6',sat:'#00e5ff'}, light:{bg:'#f4f1fb',ink:'#1a1030',sun:'#d4108f',sat:'#0086b0'}}}, film:{n:'復古底片',pal:'theme',tp:'film',font:'type'},
+  gold:{n:'鎏金史詩',pal:'theme',font:'serif',dark:1,tones:{dark:{bg:'#14100a',ink:'#f3e6c8',sun:'#e8b85c',sat:'#b9a27a'}}},
+  fantasy:{n:'暗黑奇幻',pal:'theme',font:'serif',dark:1,tones:{dark:{bg:'#100e0d',ink:'#e8e2d6',sun:'#e0533a',sat:'#9db0c4'}}},
+  y2k:{n:'Y2K 液態鉻',pal:'theme',font:'geo',tones:{light:{bg:'#ebe8f4',ink:'#1d1a2b',sun:'#ff3fa4',sat:'#4d6bff'}, dark:{bg:'#13111d',ink:'#ece9ff',sun:'#ff5fc0',sat:'#7c9bff'}}},
+  elegant:{n:'典雅花園',pal:'theme',font:'edit',tones:{light:{bg:'#f7f2ea',ink:'#4a3a2e',sun:'#b5765a',sat:'#8a7a6a'}, dark:{bg:'#241c17',ink:'#efe3d3',sun:'#d89a7a',sat:'#b5a594'}}}
 };
 const PAL = Object.fromEntries(PALS.map(([k, n, bg, ink, sun, sat]) => [k, {n, bg, ink, sun, sat}]));
 const FONTS = {
@@ -487,7 +528,7 @@ const FONTS = {
   type:{n:'打字機',lat:'Special Elite',lw:400,tc:['Noto Serif TC'],ja:['Noto Serif JP'],cw:500}
 };
 const FXS = [['grain','雜訊'],['soft','柔美'],['glow','光暈'],['vignette','暗角'],['bw','黑白'],['warm','暖陽'],['cool','冷調'],['fade','褪色'],['contrast','高對比']];
-const TITLES = {none:'無', ffzone:'FF14 地區標題', ffduty:'FF14 章節橫幅', movie:'電影片名', cyber:'賽博龐克', detective:'偵探解謎', jazz:'爵士經典', cute:'清新可愛', magazine:'雜誌封面', vertical:'和風直書'};
+const TITLES = {none:'無', chrome:'液態鉻', snapshot:'手寫底片', aurum:'鎏金史詩', filigree:'典雅花飾', forged:'暗黑鍛鐵', epic:'史詩大片', scifi:'太空科幻', noir:'黑色電影', retro:'80 年代', ffzone:'FF14 地區標題', ffduty:'FF14 章節橫幅', movie:'電影片名', cyber:'賽博龐克', detective:'偵探解謎', jazz:'爵士經典', cute:'清新可愛', magazine:'雜誌封面', vertical:'和風直書'};
 let snapLines = null; // guide lines shown while a drag is snapped
 function snapBox(b, W, H) { // pull a box onto the canvas centre lines or safe-area edges when within ~10 screen px
   const ins = layout(W, H, S.m).ins, th = 10 * CSSF / K;
@@ -510,7 +551,12 @@ const PLAT = {none:'', ig:'IG', x:'X', threads:'Threads', fb:'FB', yt:'YouTube',
 const PRESETS = [
   ['simple','簡約',{theme:'classic',pal:'auto',font:'modern',title:'none',fx:[],layout:'split',style:'simple'}],
   ['stars','星空',{theme:'stars',pal:'theme',font:'serif',title:'none',fx:['cool'],layout:'split',style:'simple',feather:true}],
-  ['cyber','霓虹夜城',{theme:'cyber',pal:'theme',font:'cyber',title:'cyber',tcol:'auto',fx:['glow'],layout:'overlay',glass:true,op:85,style:'simple'}]
+  ['cyber','霓虹夜城',{theme:'cyber',pal:'theme',font:'cyber',title:'cyber',tcol:'auto',fx:['glow'],layout:'overlay',glass:true,op:85,style:'simple'}],
+  ['gold','鎏金史詩',{theme:'gold',pal:'theme',font:'serif',title:'aurum',fx:['warm','vignette'],fxs:45,layout:'overlay',glass:true,op:78,style:'simple'}],
+  ['fantasy','暗黑奇幻',{theme:'fantasy',pal:'theme',font:'serif',title:'forged',fx:['contrast','vignette'],fxs:50,layout:'overlay',glass:true,op:80,style:'simple'}],
+  ['y2k','Y2K 液態鉻',{theme:'y2k',pal:'theme',font:'geo',title:'chrome',fx:['soft'],fxs:40,layout:'overlay',glass:true,op:62,style:'simple'}],
+  ['film','復古底片',{theme:'film',pal:'theme',font:'type',title:'snapshot',fx:['fade','warm'],fxs:50,layout:'split',style:'simple'}],
+  ['elegant','典雅花園',{theme:'elegant',pal:'theme',font:'edit',title:'filigree',fx:['soft'],fxs:35,layout:'split',style:'simple'}]
 ];
 const BASE = {feather:false, bop:100, bsz:100, bcol:'', ink:'auto', orient:'p', op:70, glass:true, theme:'classic', fx:[], fxs:60, title:'none', tsc:1, tcol:'auto', ttext:'FINAL FANTASY XIV', hdrMin:true,
   style:'simple', lines:true, pal:'auto', font:'modern', lang:'zh', hreg:'tw', holName:true, wk:0, border:0, caption:'', guide:true, fit:'cover', auto:false,
@@ -587,7 +633,7 @@ function photoPal(p, dark) {
     b.w += w; b.s += s * w; b.h += h * w;
     if (h > 170 && h < 260) { cool.w += w; cool.h += h * w; }
   }
-  lum /= d.length / 4;
+  lum /= d.length / 4; p.lum = lum; // remembered: titles use it to tell light photos from dark ones
   const top = bins.reduce((a, b) => b.w > a.w ? b : a);
   const h0 = top.w ? top.h / top.w : 30, s0 = top.w ? top.s / top.w : 0;
   const hc = cool.w > .5 ? cool.h / cool.w : 215;
@@ -693,6 +739,7 @@ function layout(W, H, m) {
     const pd = 4 * u;
     content = {x:panel.x + pd, y:panel.y + pd, w:panel.w - 2 * pd, h:panel.h - 2 * pd};
   }
+  const panel0 = panel && {...panel}, content0 = {...content}; // where the calendar sits by default: the title's space ignores calendar size/position
   const sc = clamp(S.csz || 1, .5, 1.6);
   if (sc !== 1) { // scale the calendar block around its centre
     const box = panel || content, cx = box.x + box.w / 2, cy = box.y + box.h / 2;
@@ -706,10 +753,12 @@ function layout(W, H, m) {
     shift = {x: nx - box.x, y: ny - box.y};
     for (const r of [panel, content]) if (r) { r.x += shift.x; r.y += shift.y; }
   }
-  let seam = null, strip = null, splitPanel = false;
+  let seam = null, strip = null, splitPanel = false, panelT = panel0;
   const bs = S.bsz == null ? 100 : S.bsz;
   if (!panel && p && bs < 100) { // a colour block centred on the calendar, moving with it; photo fills the canvas
     const pd = (2 + bs * .12) * u * sc; // margin around the calendar: snug at 0, roomy near 100
+    { const q = (2 + bs * .12) * u, X0 = Math.max(0, content0.x - q), Y0 = Math.max(0, content0.y - q);
+      panelT = {x: X0, y: Y0, w: Math.min(W, content0.x + content0.w + q) - X0, h: Math.min(H, content0.y + content0.h + q) - Y0}; }
     const r = {x:content.x - pd, y:content.y - pd, w:content.w + 2 * pd, h:content.h + 2 * pd};
     const x0 = Math.max(0, r.x), y0 = Math.max(0, r.y), x1 = Math.min(W, r.x + r.w), y1 = Math.min(H, r.y + r.h);
     const fx = r.x < 0 ? -r.x : r.x + r.w > W ? W - r.x - r.w : 0, fy = r.y < 0 ? -r.y : r.y + r.h > H ? H - r.y - r.h : 0;
@@ -720,7 +769,7 @@ function layout(W, H, m) {
     seam = photo; photo = {x:b, y:b, w:W - 2 * b, h:H - 2 * b};
     strip = por ? {x:0, y:seam.y + seam.h, w:W, h:H - seam.y - seam.h} : seam.x > 1 ? {x:0, y:0, w:seam.x, h:H} : {x:seam.x + seam.w, y:0, w:W - seam.x - seam.w, h:H};
   }
-  return {u, photo, content, panel, ins, shift, seam, strip, splitPanel};
+  return {u, photo, content, panel, panelT, ins, shift, seam, strip, splitPanel};
 }
 
 /* ---------- drawing ---------- */
@@ -1089,7 +1138,7 @@ function applyFX(c, r) {
 
 /* ---------- title designs (drawn on the part of the photo the calendar doesn't cover; draggable) ---------- */
 function freeArea(W, H, L) {
-  const f = {...(L.seam || L.photo)}, p = L.panel;
+  const f = {...(L.seam || L.photo)}, p = 'panelT' in L ? L.panelT : L.panel;
   if (p) { if (p.w > W * .6) f.h = p.y - f.y; else if (p.x > W / 2) f.w = p.x - f.x; else { f.w = f.x + f.w - (p.x + p.w); f.x = p.x + p.w; } }
   const x0 = Math.max(f.x, L.ins.l) + 2 * L.u, y0 = Math.max(f.y, L.ins.t) + 2 * L.u;
   const x1 = Math.min(f.x + f.w, W - L.ins.r) - 2 * L.u, y1 = Math.min(f.y + f.h, H - L.ins.b) - 2 * L.u;
@@ -1125,7 +1174,132 @@ function fitFont(c, w, px, fam, txt, maxW) { c.font = fnt(w, px, fam); const tw 
 function star5(c, x, y, r, fill) { c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .45 : r; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.closePath(); c.fillStyle = fill; c.fill(); }
 function heart(c, x, y, s, fill) { c.beginPath(); c.moveTo(x, y + s * .35); c.bezierCurveTo(x - s * 1.1, y - s * .35, x - s * .45, y - s * 1, x, y - s * .45); c.bezierCurveTo(x + s * .45, y - s * 1, x + s * 1.1, y - s * .35, x, y + s * .35); c.fillStyle = fill; c.fill(); }
 
+function lineStroke(x, txt, X, Y, ls) { if ('letterSpacing' in x) x.letterSpacing = ls + 'px'; x.strokeText(txt, X + ls / 2, Y); }
+function flourish(c, cx, y, s, dir, fill, col) { // symmetric vine: centre bloom, curling stems with leaves; dir 1 = grows upward
+  c.save(); c.translate(cx, y); c.scale(1, -dir); c.strokeStyle = fill; c.fillStyle = fill; c.lineWidth = Math.max(1, s * .035); c.lineCap = 'round';
+  const leaf = (x, y2, a, l) => { c.save(); c.translate(x, y2); c.rotate(a); c.beginPath(); c.ellipse(l * .5, 0, l * .5, l * .2, 0, 0, 7); c.fill(); c.restore(); };
+  for (const sd of [-1, 1]) {
+    c.beginPath(); c.moveTo(sd * s * .12, s * .05); c.bezierCurveTo(sd * s * .45, s * .45, sd * s * .85, s * .05, sd * s * 1.15, s * .32); c.stroke();
+    c.beginPath(); c.arc(sd * s * 1.2, s * .24, s * .09, sd > 0 ? Math.PI * .7 : Math.PI * .3, sd > 0 ? Math.PI * 2.3 : -Math.PI * 1.3, sd < 0); c.stroke();
+    c.beginPath(); c.moveTo(sd * s * .5, s * .27); c.quadraticCurveTo(sd * s * .62, s * .62, sd * s * .48, s * .78); c.stroke();
+    [[.32, .3, .5], [.62, .2, -.6], [.9, .2, .7], [.56, .55, 1.4], [.47, .76, 2]].forEach(([t, h, a]) => leaf(sd * s * t, s * h, sd > 0 ? -a : Math.PI + a, s * .2));
+  }
+  for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i - 2) * .55; c.save(); c.translate(0, s * .12); c.rotate(a + Math.PI / 2); c.beginPath(); c.ellipse(0, -s * .12, s * .045, s * .12, 0, 0, 7); c.fill(); c.restore(); }
+  c.beginPath(); c.arc(0, s * .1, s * .04, 0, 7); c.fillStyle = col; c.fill();
+  c.restore();
+}
+function tLayer(c, i, r) { // offscreen layer sharing c's transform; with r (user-space rect) it only covers that area
+  const T = c.getTransform(), CW = c.canvas.width, CH = c.canvas.height; let bx = 0, by = 0, bw = CW, bh = CH;
+  if (r) { const p = [[r.x, r.y], [r.x + r.w, r.y], [r.x, r.y + r.h], [r.x + r.w, r.y + r.h]].map(([X, Y]) => [T.a * X + T.c * Y + T.e, T.b * X + T.d * Y + T.f]);
+    const xs = p.map(q => q[0]), ys = p.map(q => q[1]);
+    bx = clamp(Math.floor(Math.min(...xs)), 0, CW); by = clamp(Math.floor(Math.min(...ys)), 0, CH);
+    bw = Math.max(1, clamp(Math.ceil(Math.max(...xs)), 0, CW) - bx); bh = Math.max(1, clamp(Math.ceil(Math.max(...ys)), 0, CH) - by); }
+  const o = layer(2 + i, bw, bh), x = o.getContext('2d'); o._bx = bx; o._by = by; x.setTransform(new DOMMatrix([1, 0, 0, 1, -bx, -by]).multiply(T)); return [o, x];
+}
+function tPut(c, o, glow, blur) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); if (glow) { c.shadowColor = glow; c.shadowBlur = blur; } c.drawImage(o, o._bx || 0, o._by || 0); c.restore(); }
+const tArea = (f, Z) => ({x: f.x - Z * 2.5, y: f.y - Z * 2.5, w: f.w + Z * 5, h: f.h + Z * 5});
+function splitNum(t) { const w = t.trim().split(/\s+/), last = w[w.length - 1]; return w.length > 1 && /^[IVXLC]+$/.test(last) ? [w.slice(0, -1).join(' '), last] : [t.trim(), null]; }
+function lineTxt(x, txt, X, Y, ls) { if ('letterSpacing' in x) x.letterSpacing = ls + 'px'; x.fillText(txt, X + ls / 2, Y); }
+let FORGE_FONT = '"Metamorphous","Cinzel",serif';
 const DESIGNS = {
+  aurum(c, f, m, P, u, Z) { // gilded condensed capitals: metallic banding, top bevel, fine texture, extruded depth, golden glow, star glints
+    const T = titleWords(m), cx = f.x + f.w / 2, cy = f.y + f.h * .5, R = i => rnd(m * 61 + i * 4.7), K = .74, fam = `"Cinzel",${cjkSerif()}`;
+    const [l1, l2] = splitNum((own() || T.EN).toUpperCase());
+    c.font = fnt(700, Z, fam); let p1 = Z * 1.3; const raw = c.measureText(l1).width / Z * p1 * K; if (raw > f.w * .92) p1 *= f.w * .92 / raw;
+    c.font = fnt(700, p1, fam); const w1 = c.measureText(l1).width * K, p2 = p1 * .62, y1 = cy - (l2 ? p2 * .45 : -p1 * .3), y2 = y1 + p2 * 1.15;
+    shade(c, cx, y1 - p1 * .3, Math.max(w1 * .7, Z * 3), .3);
+    const [o, x] = tLayer(c, 0, tArea(f, Z));
+    const metal = (txt, px, y) => {
+      x.save(); x.translate(cx, y); x.scale(K, 1); x.font = fnt(700, px, fam); x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+      const g = x.createLinearGradient(0, -px * .74, 0, px * .02);
+      [[0, '#fff6cf'], [.16, '#f1cf72'], [.38, '#9a6a1c'], [.5, '#f8de8a'], [.66, '#d29b36'], [.84, '#8c5a14'], [1, '#c99a45']].forEach(([t, col]) => g.addColorStop(t, col));
+      x.globalCompositeOperation = 'source-over'; x.fillStyle = g; x.fillText(txt, 0, 0);
+      x.globalCompositeOperation = 'source-atop';
+      x.fillStyle = 'rgba(70,38,4,.38)'; x.fillText(txt, 0, px * .028); // shade all but the top rim → bevel highlight
+      x.fillStyle = 'rgba(255,246,210,.35)'; x.fillText(txt, 0, -px * .05); x.fillStyle = g; x.globalAlpha = .55; x.fillText(txt, 0, -px * .02); x.globalAlpha = 1;
+      x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = .07; x.fillStyle = x.createPattern(noise(), 'repeat'); x.fillRect(0, 0, o.width, o.height); x.restore();
+      { const b = x.createLinearGradient(0, -px * .62, 0, -px * .44); b.addColorStop(0, 'rgba(255,250,225,0)'); b.addColorStop(.5, 'rgba(255,250,225,.55)'); b.addColorStop(1, 'rgba(255,250,225,0)'); x.fillStyle = b; x.fillRect(-px * 20, -px, px * 40, px); } // specular band
+      x.globalCompositeOperation = 'source-over'; x.lineWidth = px * .012; x.strokeStyle = 'rgba(60,34,4,.8)'; x.strokeText(txt, 0, 0);
+      x.globalCompositeOperation = 'destination-over'; // extruded depth below
+      for (let d = 6; d >= 1; d--) { x.fillStyle = `rgb(${40 + d * 4},${24 + d * 3},6)`; x.fillText(txt, 0, d * px * .009); }
+      x.restore();
+    };
+    metal(l1, p1, y1); if (l2) metal(l2, p2, y2);
+    tPut(c, o, 'rgba(255,190,80,.55)', p1 * .22 * RK);
+    { const ml = spaced(`${isEN() ? T.EN : T.local} · 2027`), my = (l2 ? y2 : y1) + p1 * .42; c.save(); c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.font = fnt(600, p1 * 0.15, `"Cinzel",${stack('cjk')}`); c.fillStyle = '#ecd59a'; c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = p1 * .06 * RK; c.fillText(ml, cx, my, f.w * .9);
+      const mw = Math.min(c.measureText(ml).width, f.w * .9) / 2 + p1 * .2; fadeLine(c, cx - mw, cx - mw - p1 * .9, my - p1 * 0.0525, Math.max(1, p1 * .01), '236,213,154'); fadeLine(c, cx + mw, cx + mw + p1 * .9, my - p1 * 0.0525, Math.max(1, p1 * .01), '236,213,154'); c.restore(); }
+    // glints on letter tops
+    c.save(); const ph = photos[m] || photos.find(Boolean); if (ph && ph.lum == null) photoPal(ph, false); const lightBg = ph ? ph.lum > .55 : luma(P.bg) > .6; // glints: additive on dark photos, softer on light ones
+    c.globalCompositeOperation = lightBg ? 'source-over' : 'lighter';
+    for (let i = 0; i < 4; i++) { const gx = cx + (R(i) - .5) * w1 * .9, gy = y1 - p1 * (.62 + .1 * R(i + 9)), gs = p1 * (.07 + .08 * R(i + 20));
+      const rg = c.createRadialGradient(gx, gy, 0, gx, gy, gs * 2.4); rg.addColorStop(0, lightBg ? 'rgba(255,236,180,.55)' : 'rgba(255,240,200,.9)'); rg.addColorStop(1, 'rgba(255,200,120,0)'); c.fillStyle = rg; c.fillRect(gx - gs * 2.4, gy - gs * 2.4, gs * 4.8, gs * 4.8);
+      c.fillStyle = '#fffbe8'; spark(c, gx, gy, gs); c.fillRect(gx - gs * 3, gy - .05 * u, gs * 6, .1 * u); }
+    c.restore();
+    const hw = w1 / 2 + Z * .3; return {x: cx - hw, y: y1 - p1 * .9, w: hw * 2, h: (l2 ? y2 : y1) - (y1 - p1 * .9) + p1 * .55};
+  },
+  filigree(c, f, m, P, u, Z) { // hairline inline didone capitals in rose gold, rules and leafy flourishes above and below
+    const T = titleWords(m), cx = f.x + f.w / 2, cy = f.y + f.h * .5, fam = `"Playfair Display","Cormorant Garamond",${cjkSerif()}`;
+    const [l1, l2] = splitNum((own() || T.EN).toUpperCase());
+    c.font = fnt(400, Z, fam); const ls1 = .08; let p1 = Z * 1.05; const raw = (c.measureText(l1).width + l1.length * Z * ls1) / Z * p1; if (raw > f.w * .9) p1 *= f.w * .9 / raw;
+    const p2 = p1 * .42, y1 = cy + p1 * .25, y2 = y1 + p2 * 1.5;
+    { const ph = photos[m] || photos.find(Boolean); if (ph && ph.lum == null) photoPal(ph, false); // soft cream glow behind, stronger on darker photos
+      const k = ph ? clamp((.8 - ph.lum) * 1.6, .25, .75) : .35, R = Math.max(Z * 5, f.w * .4), gy = (y1 - p1 * .3) / .55;
+      c.save(); c.scale(1, .55); const rg = c.createRadialGradient(cx, gy, 0, cx, gy, R); // an ellipse: squashed vertically
+      rg.addColorStop(0, 'rgba(255,248,236,' + k + ')'); rg.addColorStop(.55, 'rgba(255,248,236,' + k * .45 + ')'); rg.addColorStop(1, 'rgba(255,248,236,0)');
+      c.fillStyle = rg; c.fillRect(cx - R, gy - R, R * 2, R * 2); c.restore(); }
+    const gold = (x, w) => { const g = x.createLinearGradient(cx - w / 2, 0, cx + w / 2, 0); [[0, '#8a5530'], [.25, '#dcae7e'], [.5, '#a86e46'], [.75, '#e6c095'], [1, '#8a5530']].forEach(([t, col]) => g.addColorStop(t, col)); return g; };
+    const [o, x] = tLayer(c, 0, tArea(f, Z)); x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.lineJoin = 'round';
+    const inline = (txt, px, y, ls) => {
+      x.font = fnt(400, px, fam); const w = x.measureText(txt).width + txt.length * px * ls, g = gold(x, w);
+      x.globalCompositeOperation = 'source-over'; x.strokeStyle = g; x.lineWidth = px * .075; lineStroke(x, txt, cx, y, px * ls);
+      x.globalCompositeOperation = 'destination-out'; x.lineWidth = px * .03; lineStroke(x, txt, cx, y, px * ls);
+      x.globalCompositeOperation = 'source-over'; x.globalAlpha = .35; x.fillStyle = g; lineTxt(x, txt, cx, y, px * ls); x.globalAlpha = 1;
+      if ('letterSpacing' in x) x.letterSpacing = '0px'; return w;
+    };
+    const w1 = inline(l1, p1, y1, ls1); if (l2) inline(l2, p2, y2, .12);
+    tPut(c, o, 'rgba(255,245,230,.55)', p1 * .06 * RK);
+    const g = gold(c, w1 * 1.2), col = '#c9925f', rw = Math.min(f.w * .92, w1 * 1.05), top = y1 - p1 * .95, bot = (l2 ? y2 : y1) + p1 * .72;
+    { c.save(); c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.font = fnt('italic 400', p1 * .2, `"Playfair Display",${cjkSerif()}`); c.fillStyle = '#a86e46'; c.shadowColor = 'rgba(255,245,230,.6)'; c.shadowBlur = p1 * .05 * RK;
+      c.fillText(`${isEN() ? T.en : T.local} · 2027`, cx, (l2 ? y2 : y1) + p1 * .4, f.w * .8); c.restore(); }
+    c.save(); c.shadowColor = 'rgba(40,20,10,.3)'; c.shadowBlur = p1 * .05 * RK;
+    [top, bot].forEach(y => { fadeLine(c, cx, cx - rw / 2, y, Math.max(1, p1 * .014), '168,110,70'); fadeLine(c, cx, cx + rw / 2, y, Math.max(1, p1 * .014), '168,110,70'); });
+    flourish(c, cx, top - p1 * .05, p1 * .8, 1, g, col); flourish(c, cx, bot + p1 * .05, p1 * .8, -1, g, col);
+    c.restore();
+    const hw = Math.max(w1, rw) / 2; return {x: cx - hw, y: top - p1 * .75, w: hw * 2, h: bot - top + p1 * 1.5};
+  },
+  forged(c, f, m, P, u, Z) { // dark-fantasy steel: pointed capitals, bevel, grain, glowing cracks, ember-red underside
+    const T = titleWords(m), cx = f.x + f.w / 2, cy = f.y + f.h * .5, R = i => rnd(m * 71 + i * 5.1), fam = `${FORGE_FONT},${cjkSerif()}`;
+    const [l1, l2] = splitNum((own() || T.EN).toUpperCase());
+    let [w1, p1] = fitFont(c, 400, Z * 1.15, fam, l1, f.w * .9); const p2 = p1 * .5, y1 = cy + p1 * .2 - (l2 ? p2 * .4 : 0), y2 = y1 + p2 * 1.3;
+    shade(c, cx, y1 - p1 * .3, Math.max(w1 * .65, Z * 3), .32);
+    const [o, x] = tLayer(c, 0, tArea(f, Z)); x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+    const steel = (txt, px, y, w) => {
+      x.font = fnt(400, px, fam); x.globalCompositeOperation = 'source-over';
+      const g = x.createLinearGradient(0, y - px * .78, 0, y + px * .05); [[0, '#fbfaf6'], [.3, '#bdb7ab'], [.52, '#6d685f'], [.6, '#d9d2c2'], [.85, '#9b8a63'], [1, '#5b4a2c']].forEach(([t, col]) => g.addColorStop(t, col));
+      x.fillStyle = g; x.fillText(txt, cx, y);
+      x.globalCompositeOperation = 'source-atop';
+      x.fillStyle = 'rgba(25,18,12,.42)'; x.fillText(txt, cx, y + px * .03);
+      x.fillStyle = g; x.globalAlpha = .6; x.fillText(txt, cx, y - px * .012); x.globalAlpha = 1;
+      x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = .12; x.fillStyle = x.createPattern(noise(), 'repeat'); x.fillRect(0, 0, o.width, o.height); x.restore();
+      for (let i = 0; i < Math.round(w / px * 4); i++) { // cracks: dark jagged lines with a hot core
+        let px0 = cx + (R(i) - .5) * w, py0 = y - px * (.15 + .55 * R(i + 40)); const pts = [[px0, py0]];
+        for (let k = 0; k < 4; k++) { px0 += (R(i * 7 + k) - .5) * px * .22; py0 += (R(i * 11 + k) - .3) * px * .14; pts.push([px0, py0]); }
+        x.beginPath(); pts.forEach(([a, b], k) => k ? x.lineTo(a, b) : x.moveTo(a, b));
+        x.strokeStyle = 'rgba(30,14,8,.95)'; x.lineWidth = px * .022; x.stroke();
+        x.strokeStyle = 'rgba(255,110,40,.95)'; x.lineWidth = px * .009; x.shadowColor = '#ff4a1a'; x.shadowBlur = px * .05 * RK; x.stroke(); x.shadowBlur = 0;
+      }
+      x.globalCompositeOperation = 'source-over'; x.lineWidth = px * .012; x.strokeStyle = 'rgba(20,14,10,.9)'; x.strokeText(txt, cx, y);
+      x.globalCompositeOperation = 'destination-over'; // ember rim and depth underneath
+      x.fillStyle = '#d2381a'; x.fillText(txt, cx, y + px * .022);
+      for (let d = 5; d >= 2; d--) { x.fillStyle = `rgb(${30 + d * 3},${18 + d * 2},${14})`; x.fillText(txt, cx, y + d * px * .014); }
+    };
+    steel(l1, p1, y1, w1); if (l2) { x.font = fnt(400, p2, fam); steel(l2, p2, y2, x.measureText(l2).width); }
+    tPut(c, o, 'rgba(255,70,30,.35)', p1 * .12 * RK);
+    { const ml = spaced(`${isEN() ? T.EN : T.local} · 2027`), my = (l2 ? y2 : y1) + p1 * .45; c.save(); c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.font = fnt(400, p1 * 0.15, `${FORGE_FONT},${stack('cjk')}`); c.fillStyle = '#d9d2c2'; c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = p1 * .06 * RK; c.fillText(ml, cx, my, f.w * .9);
+      const mw = Math.min(c.measureText(ml).width, f.w * .9) / 2 + p1 * .2; fadeLine(c, cx - mw, cx - mw - p1 * .9, my - p1 * 0.0525, Math.max(1, p1 * .01), '210,90,50'); fadeLine(c, cx + mw, cx + mw + p1 * .9, my - p1 * 0.0525, Math.max(1, p1 * .01), '210,90,50'); c.restore(); }
+    const hw = w1 / 2 + Z * .3; return {x: cx - hw, y: y1 - p1 * .95, w: hw * 2, h: (l2 ? y2 : y1) - (y1 - p1 * .95) + p1 * .6};
+  },
+
   ffzone(c, f, m, P, u, Z) { // zone-name card: gilded Trajan-style caps, split rule above, double rule and gem below
     const T = titleWords(m), cx = f.x + f.w / 2, cy = f.y + f.h * .52; shade(c, cx, cy - Z * .3, Z * 4, .32);
     c.textAlign = 'center'; c.textBaseline = 'alphabetic';
@@ -1202,6 +1376,119 @@ const DESIGNS = {
     c.textAlign = 'right'; c.fillStyle = 'rgba(0,229,255,.9)'; c.font = fnt(500, Z * .17, `"Orbitron",${stack('cjk')}`);
     c.fillText(`${isEN() ? 'NIGHT_CITY' : T.local} // LOG_${T.mm}`, bx + bw - Z * .15, cy + Z * .41);
     return {x: bx, y: by - Z * .35, w: bw, h: bh + Z * .4};
+  },
+  epic(c, f, m, P, u, Z) { // golden molten caps, a light streak, drifting embers, tagline above and date below
+    const T = titleWords(m), cx = f.x + f.w / 2, cy = f.y + f.h * .52, R = i => rnd(m * 41 + i * 3.3), fam = `"Cinzel",${cjkSerif()}`;
+    shade(c, cx, cy - Z * .2, Z * 5, .45);
+    c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+    const TX = (own() || T.EN).toUpperCase(), [tw, px] = fitFont(c, 700, Z * .95, fam, TX, f.w * .86);
+    c.fillStyle = '#ffb347';
+    for (let i = 0; i < 46; i++) { c.globalAlpha = .25 + .6 * R(i + 20); c.beginPath(); c.arc(cx + (R(i) - .5) * tw * 1.25, cy - px * .35 + (R(i + 50) - .5) * Z * 2.4, (.15 + .5 * R(i + 90) ** 2) * Z * .08, 0, 7); c.fill(); }
+    c.globalAlpha = 1;
+    const g = c.createLinearGradient(0, cy - px * .8, 0, cy + px * .05); g.addColorStop(0, '#fff8e0'); g.addColorStop(.45, '#ffd479'); g.addColorStop(1, '#b8501a');
+    c.shadowColor = 'rgba(255,120,30,.85)'; c.shadowBlur = Z * .45 * RK; c.fillStyle = g; c.fillText(TX, cx, cy);
+    c.shadowBlur = 0; c.lineWidth = Math.max(1, Z * .018); c.strokeStyle = 'rgba(70,25,0,.55)'; c.strokeText(TX, cx, cy);
+    const sy = cy - px * .36, sw = Math.min(f.w, tw * 1.4), sg = c.createLinearGradient(cx - sw / 2, 0, cx + sw / 2, 0);
+    sg.addColorStop(0, 'rgba(255,200,120,0)'); sg.addColorStop(.5, 'rgba(255,240,200,.95)'); sg.addColorStop(1, 'rgba(255,200,120,0)');
+    c.fillStyle = sg; c.fillRect(cx - sw / 2, sy - .08 * u, sw, .16 * u);
+    c.fillStyle = 'rgba(255,232,190,.92)'; c.font = fnt(500, Z * .19, '"Cinzel",serif'); c.fillText(spaced(S.caption ? S.caption.toUpperCase() : 'THE LEGEND CONTINUES'), cx, cy - px - Z * .25, f.w * .9);
+    const sub = `${isEN() ? T.EN : T.local}  ·  2027`, by = cy + Z * .62; c.font = fnt(600, Z * .24, `"Cinzel",${stack('cjk')}`); c.fillStyle = '#ffd98a'; c.fillText(spaced(sub), cx, by);
+    const sw2 = c.measureText(spaced(sub)).width / 2 + Z * .3; fadeLine(c, cx - sw2, cx - sw2 - Z * 1.2, by - Z * .08, .1 * u, '255,217,138'); fadeLine(c, cx + sw2, cx + sw2 + Z * 1.2, by - Z * .08, .1 * u, '255,217,138');
+    const hw = Math.max(tw / 2, sw2 + Z * 1.2); return {x: cx - hw, y: cy - px - Z * .55, w: hw * 2, h: px + Z * 1.35};
+  },
+  scifi(c, f, m, P, u, Z) { // wide-set luminous caps above a glowing planet rim, episode line, star specks
+    const T = titleWords(m), cx = f.x + f.w / 2, cy = f.y + f.h * .5, R = i => rnd(m * 53 + i * 2.9), fam = `"Josefin Sans","Outfit",${stack('cjk')}`;
+    c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+    const TX = spaced((own() || T.EN).toUpperCase()), [tw, px] = fitFont(c, 600, Z * .7, fam, TX, f.w * .9);
+    const rx = Math.min(Math.max(tw * .62, Z * 2.6), f.w * .5), ry = Z * 1.6, ey = cy + Z * .55 + ry; // planet rim stays within the title area
+    c.save(); const rg = c.createLinearGradient(cx - rx, 0, cx + rx, 0); rg.addColorStop(0, 'rgba(80,200,255,0)'); rg.addColorStop(.5, 'rgba(210,244,255,.95)'); rg.addColorStop(1, 'rgba(80,200,255,0)');
+    c.strokeStyle = rg; c.lineWidth = .3 * u; c.shadowColor = '#4fc3ff'; c.shadowBlur = Z * .4 * RK;
+    c.beginPath(); c.ellipse(cx, ey, rx, ry, 0, Math.PI * 1.12, Math.PI * 1.88); c.stroke(); c.restore();
+    c.fillStyle = '#e8f6ff';
+    for (let i = 0; i < 26; i++) { c.globalAlpha = .3 + .6 * R(i); c.beginPath(); c.arc(cx + (R(i + 7) - .5) * rx * 2.2, cy - Z * 1.6 + R(i + 19) * Z * 1.3, (.03 + .06 * R(i + 31)) * Z * .3, 0, 7); c.fill(); }
+    c.globalAlpha = 1;
+    const g = c.createLinearGradient(0, cy - px * .75, 0, cy); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#8fd3ff');
+    c.shadowColor = 'rgba(79,195,255,.9)'; c.shadowBlur = Z * .3 * RK; c.fillStyle = g; c.fillText(TX, cx, cy); c.shadowBlur = 0;
+    { const fy = cy - px * .38, fx0 = cx - tw * .3; c.save(); c.globalCompositeOperation = 'lighter'; // anamorphic flare
+      const fl = c.createLinearGradient(cx - tw * .8, 0, cx + tw * .8, 0); fl.addColorStop(0, 'rgba(90,190,255,0)'); fl.addColorStop(.5, 'rgba(170,225,255,.7)'); fl.addColorStop(1, 'rgba(90,190,255,0)');
+      c.fillStyle = fl; c.fillRect(cx - tw * .8, fy - .07 * u, tw * 1.6, .14 * u);
+      const core = c.createRadialGradient(fx0, fy, 0, fx0, fy, Z * .45); core.addColorStop(0, 'rgba(255,255,255,.85)'); core.addColorStop(1, 'rgba(120,200,255,0)'); c.fillStyle = core; c.fillRect(fx0 - Z * .45, fy - Z * .45, Z * .9, Z * .9); c.restore(); }
+    c.fillStyle = 'rgba(190,230,255,.9)'; c.font = fnt(500, Z * .17, '"Josefin Sans","Outfit",sans-serif'); c.fillText(spaced(`EPISODE ${T.mm === '27' ? '2027' : T.mm}`), cx, cy - px - Z * .3);
+    c.font = fnt(500, Z * .18, `"Josefin Sans",${stack('cjk')}`); c.fillText(spaced(S.caption || (isEN() ? 'A NEW HORIZON' : T.local + '  ·  2027')), cx, cy + Z * .5, f.w * .9);
+    const hw = Math.max(tw / 2, rx * .95); return {x: cx - hw, y: cy - px - Z * .6, w: hw * 2, h: px + Z * 1.5};
+  },
+  noir(c, f, m, P, u, Z) { // dark band, tall condensed caps, a red slash, credit line and boxed subtitle
+    const T = titleWords(m), cx = f.x + f.w / 2, cy = f.y + f.h * .5, fam = `"Oswald","Josefin Sans",${stack('cjk')}`;
+    c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+    const TX = wide((own() || T.EN).toUpperCase()), [tw] = fitFont(c, 500, Z * .9, fam, TX, f.w * .8);
+    const bw = Math.min(f.w, tw + Z * 2.4), bh = Z * 1.9, bx = cx - bw / 2, by = cy - Z * 1.15;
+    c.fillStyle = 'rgba(8,8,10,.78)'; c.fillRect(bx, by, bw, bh);
+    c.fillStyle = '#c8102e'; c.save(); c.translate(bx + Z * .55, by + bh / 2); c.rotate(-.35); c.fillRect(-Z * .06, -bh * .42, Z * .12, bh * .84); c.restore();
+    c.fillStyle = '#f4f1ea'; c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = Z * .15 * RK; c.fillText(TX, cx, cy + Z * .1); c.shadowBlur = 0;
+    c.fillStyle = 'rgba(244,241,234,.7)'; c.font = fnt(300, Z * .15, '"Oswald",sans-serif'); c.fillText(spaced(`A STORY OF ${T.mm === '27' ? '2027' : T.EN + ' 2027'}`), cx, by + Z * .38, bw - Z);
+    const sub = S.caption || (isEN() ? 'IN BLACK & WHITE' : T.local); c.font = fnt(400, Z * .17, `"Oswald",${stack('cjk')}`); const stw = c.measureText(spaced(sub)).width + Z * .3;
+    c.strokeStyle = 'rgba(244,241,234,.8)'; c.lineWidth = .1 * u; c.strokeRect(cx - stw / 2, by + bh - Z * .5, stw, Z * .3); c.fillStyle = '#f4f1ea'; c.fillText(spaced(sub), cx, by + bh - Z * .28);
+    return {x: bx, y: by, w: bw, h: bh};
+  },
+  retro(c, f, m, P, u, Z) { // 80s poster: striped sunset sun, chrome italic caps, neon script subtitle
+    const T = titleWords(m), cx = f.x + f.w / 2, cy = f.y + f.h * .55, fam = `"Outfit","Josefin Sans",${stack('cjk')}`, TX = (own() || T.EN).toUpperCase();
+    c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+    const [tw, px] = fitFont(c, 700, Z * .95, fam, TX, f.w * .8);
+    const sr = Math.max(px * 1.1, Z * 1.1), sy = cy - px * .45;
+    c.save(); c.beginPath(); c.arc(cx, sy, sr, Math.PI, 0); c.closePath(); c.clip();
+    const sg = c.createLinearGradient(0, sy - sr, 0, sy); sg.addColorStop(0, '#ffe46b'); sg.addColorStop(1, '#ff3d8b'); c.fillStyle = sg;
+    let y0 = sy - sr; for (const [t, h] of [[.55, .03], [.67, .04], [.78, .05], [.87, .06], [.95, .05]]) { const gy = sy - sr + sr * t; c.fillRect(cx - sr, y0, sr * 2, gy - y0); y0 = gy + sr * h; }
+    if (y0 < sy) c.fillRect(cx - sr, y0, sr * 2, sy - y0); c.restore();
+    c.save(); c.translate(cx, cy); c.transform(1, 0, -.18, 1, 0, 0);
+    const g = c.createLinearGradient(0, -px * .78, 0, 0); g.addColorStop(0, '#f2fbff'); g.addColorStop(.48, '#4a8fe0'); g.addColorStop(.5, '#1b2a55'); g.addColorStop(.52, '#ffd1f0'); g.addColorStop(1, '#ff7ad1');
+    for (let d = 7; d >= 1; d--) { c.fillStyle = `rgb(${36 + d * 9},${12 + d * 2},${64 + d * 8})`; c.fillText(TX, d * px * .006, d * px * .012); } // extruded depth
+    c.lineJoin = 'round'; c.lineWidth = Z * .09; c.strokeStyle = '#1a0b3a'; c.strokeText(TX, 0, 0);
+    c.shadowColor = 'rgba(255,61,139,.8)'; c.shadowBlur = Z * .3 * RK; c.fillStyle = g; c.fillText(TX, 0, 0); c.shadowBlur = 0;
+    c.lineWidth = Math.max(1, Z * .025); c.strokeStyle = 'rgba(255,255,255,.85)'; c.strokeText(TX, 0, 0); c.restore();
+    const sub = S.caption || (isEN() ? T.en + ' 2027' : T.local + '  2027');
+    c.save(); c.translate(cx + tw * .18, cy + Z * .45); c.rotate(-.08); c.font = fnt('italic 700', Z * .42, `"Cormorant Garamond",${cjkSerif()}`);
+    c.shadowColor = '#ff3d8b'; c.shadowBlur = Z * .25 * RK; c.fillStyle = '#ffd1f0'; c.fillText(sub, 0, 0, f.w * .7); c.restore();
+    const hw = Math.max(tw / 2 + Z * .3, sr); return {x: cx - hw, y: sy - sr, w: hw * 2, h: cy + Z * .65 - (sy - sr)};
+  },
+  chrome(c, f, m, P, u, Z) { // Y2K liquid chrome: inflated rounded caps, mirror banding, iridescent sheen, sparkles, month pill
+    const T = titleWords(m), cx = f.x + f.w / 2, cy = f.y + f.h * .5, fam = `"Fredoka","Huninn",${stack('cjk')}`;
+    const [l1, l2] = splitNum((own() || T.EN).toUpperCase());
+    const [w1, p1] = fitFont(c, 700, Z * 1.1, fam, l1, f.w * .84), p2 = p1 * .55, y1 = cy + p1 * .2 - (l2 ? p2 * .35 : 0), y2 = y1 + p2 * 1.15;
+    const [o, x] = tLayer(c, 0, tArea(f, Z)); x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.lineJoin = 'round';
+    const chromeTxt = (txt, px, y) => {
+      x.font = fnt(700, px, fam); x.globalCompositeOperation = 'source-over';
+      const g = x.createLinearGradient(0, y - px * .82, 0, y + px * .12);
+      [[0, '#ffffff'], [.2, '#d5dcee'], [.42, '#5d6787'], [.5, '#f8faff'], [.66, '#9eabd0'], [.86, '#eef0fa'], [1, '#8792b8']].forEach(([t, col]) => g.addColorStop(t, col));
+      x.strokeStyle = '#3a3f5c'; x.lineWidth = px * .16; x.strokeText(txt, cx, y);
+      x.strokeStyle = g; x.lineWidth = px * .1; x.strokeText(txt, cx, y); x.fillStyle = g; x.fillText(txt, cx, y);
+      x.globalCompositeOperation = 'source-atop';
+      const ir = x.createLinearGradient(cx - px * 4, y - px, cx + px * 4, y); [[0, '#ff7ad9'], [.35, '#7ad8ff'], [.65, '#c8a2ff'], [1, '#ffd0f0']].forEach(([t, col]) => ir.addColorStop(t, col));
+      x.globalAlpha = .3; x.fillStyle = ir; x.fillRect(cx - px * 30, y - px * 1.3, px * 60, px * 1.6); x.globalAlpha = 1;
+      const gl = x.createLinearGradient(0, y - px * .8, 0, y - px * .45); gl.addColorStop(0, 'rgba(255,255,255,.85)'); gl.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gl; x.fillRect(cx - px * 30, y - px * .85, px * 60, px * .4);
+      x.globalCompositeOperation = 'source-over';
+    };
+    chromeTxt(l1, p1, y1); if (l2) chromeTxt(l2, p2, y2);
+    tPut(c, o, 'rgba(190,170,255,.6)', p1 * .18 * RK);
+    c.save(); c.fillStyle = '#ffffff'; c.shadowColor = '#d9c9ff'; c.shadowBlur = p1 * .2 * RK;
+    [[-.54, -.78, .17], [.5, -.88, .11], [.57, .02, .08], [-.47, .1, .06]].forEach(([a, b, k]) => spark(c, cx + a * w1, y1 + b * p1, k * p1)); c.restore();
+    const mt = spaced(`${isEN() ? T.EN : T.local} · 2027`), my = (l2 ? y2 : y1) + p1 * .5; c.save(); c.font = fnt(600, p1 * .16, `"Josefin Sans",${stack('cjk')}`);
+    const mw = Math.min(c.measureText(mt).width, f.w * .8) + p1 * .5; c.fillStyle = 'rgba(255,255,255,.78)'; c.strokeStyle = 'rgba(70,70,120,.5)'; c.lineWidth = Math.max(1, p1 * .012);
+    rr(c, {x: cx - mw / 2, y: my - p1 * .16, w: mw, h: p1 * .32}, p1 * .16); c.fill(); c.stroke();
+    c.fillStyle = '#2c2f45'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(mt, cx, my + p1 * .01, f.w * .8); c.restore();
+    const hw = w1 / 2 + p1 * .3; return {x: cx - hw, y: y1 - p1 * 1.05, w: hw * 2, h: my + p1 * .2 - (y1 - p1 * 1.05)};
+  },
+  snapshot(c, f, m, P, u, Z) { // analog snapshot: a tilted handwritten marker title, scribbled underline, doodle star and a handwritten month
+    const T = titleWords(m), cx = f.x + f.w / 2, cy = f.y + f.h * .5, fam = `"LXGW Marker Gothic","LXGW WenKai TC",${stack('cjk')}`, TX = own() || T.en;
+    const [tw, px] = fitFont(c, 400, Z * 1.05, fam, TX, f.w * .78);
+    c.save(); c.translate(cx, cy); c.rotate(-.045); c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+    c.fillStyle = '#fffaf0'; c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = px * .1 * RK; c.shadowOffsetY = px * .03 * RK; c.fillText(TX, 0, 0);
+    c.strokeStyle = '#fffaf0'; c.lineCap = 'round'; c.lineJoin = 'round';
+    c.lineWidth = px * .05; c.beginPath(); c.moveTo(-tw * .48, px * .2); c.quadraticCurveTo(0, px * .33, tw * .5, px * .13); c.stroke();
+    c.lineWidth = px * .035; c.beginPath(); c.moveTo(-tw * .3, px * .34); c.quadraticCurveTo(tw * .05, px * .42, tw * .36, px * .29); c.stroke();
+    c.fillStyle = '#ffd36e'; spark(c, tw * .54, -px * .72, px * .16); c.fillStyle = '#fffaf0'; spark(c, tw * .62, -px * .45, px * .08);
+    c.font = fnt(400, px * .36, fam); c.fillStyle = '#fffaf0'; c.textAlign = 'right'; c.fillText(`${isEN() ? T.en : T.local} 2027`, tw * .5, px * .82);
+    c.restore();
+    return {x: cx - tw / 2 - px * .3, y: cy - px * 1.05, w: tw + px * .9, h: px * 2.05};
   },
   detective(c, f, m, P, u, Z) { // manila case tag on a string, pinned, stamped CONFIDENTIAL, with a magnifier
     const T = titleWords(m), cx = f.x + f.w / 2, cy = f.y + f.h * .5, yr = m === 12;
@@ -1541,7 +1828,7 @@ function draw() {
     const cw = Math.round(W * K), chh = Math.round(H * K);
     if (cv.width !== cw || cv.height !== chh) { cv.width = cw; cv.height = chh; }
     CSSF = cv.clientWidth ? cv.width / cv.clientWidth : 1;
-    render(ctx, W, H, S.m, true, K); sync(); thumbs();
+    render(ctx, W, H, S.m, true, K); sync(); thumbs(); photoSave();
   });
 }
 const ovw = $('#ovw');
@@ -1580,6 +1867,10 @@ function sync() {
   $('#qcount').textContent = np ? `已放 ${np}/12 個月。要換某個月的照片，先點預覽上方的月份再上傳。` : '照片會從 1 月開始依序排入；也可以直接把照片拖到預覽區。';
   presetBtns.forEach((b, i) => b.setAttribute('aria-pressed', S.preset === PRESETS[i][0]));
   $$('#titles button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.title));
+  $$('#tpick button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.title));
+  { const on = S.title !== 'none', ts = $('#titleSub'); $('#titleOn').checked = on; ts.classList.toggle('off', !on); if (!on) ts.open = false;
+    ts.querySelector('summary').setAttribute('aria-disabled', String(!on)); ts.querySelector('summary').title = on ? '' : '先勾選「加上電影感標題」'; }
+  if (document.activeElement !== $('#qttext')) $('#qttext').value = S.ttext || '';
   $$('#fxChips button').forEach(b => b.setAttribute('aria-pressed', S.fx.includes(b.dataset.v)));
   $('#fxs').value = S.fxs; $('#fxv').textContent = S.fxs + '%';
   if (document.activeElement !== $('#ttext')) $('#ttext').value = S.ttext;
@@ -1626,6 +1917,11 @@ function sync() {
   }
   $('#warn').textContent = w;
   syncNotes();
+  { const np = photos.slice(0, 12).filter(Boolean).length, pr = PRESETS.find(x => x[0] === S.preset), dark = S.tone === 'dark' || THEMES[S.theme].dark;
+    $('#sum1').textContent = (S.out === 'card' ? 'ibon 明信片' : '電腦桌布') + '・' + dims().join('×');
+    $('#sum2').textContent = np ? `已放 ${np}/12` : '還沒放照片';
+    $('#sum3').textContent = (pr ? pr[1] : '') + '・' + (dark ? '深色' : '淺色') + (S.title !== 'none' ? '・' + (TPICK.find(x => x[0] === S.title) || [, TITLES[S.title]])[1] : '') + (S.per[S.m] ? '・本月自訂' : '');
+    $('#sum4').textContent = S.nameOn ? ((S.ntext || '').trim() || '還沒填名字') : '不加'; }
   const only = !!THEMES[S.theme].dark, tb = $$('[data-k=tone] button');
   tb.forEach(b => { b.disabled = only && b.dataset.v === 'light'; if (only) b.setAttribute('aria-pressed', b.dataset.v === 'dark'); });
   $('#toneTip').hidden = !only;
@@ -1676,7 +1972,8 @@ async function loadFonts() {
   const others = [S.glob, ...Object.values(S.per)].filter(Boolean).flatMap(x => { const G = FONTS[x.font]; return G ? [G.lat, ...G.tc, ...G.ja] : []; });
   const nameFams = S.nameOn && NFONTS[S.nfont] ? [NFONTS[S.nfont].f.match(/"([^"]+)"/)[1]] : [];
   const fams = [...new Set([F.lat, ...F.tc, ...F.ja, ...others, ...nameFams, ...(S.theme === 'film' ? ['Orbitron'] : []),
-    ...(S.title !== 'none' ? ['Cormorant Garamond', 'Noto Serif TC', 'Noto Serif JP', 'Shippori Mincho', 'Josefin Sans', 'Playfair Display', 'Outfit', 'Noto Sans TC', 'Cinzel', 'Poiret One', 'Fredoka', 'Oswald', 'Special Elite', 'Orbitron', 'Zen Maru Gothic', 'Huninn', 'M PLUS Rounded 1c'] : [])])];
+    ...(S.title !== 'none' ? ['Cormorant Garamond', 'Noto Serif TC', 'Noto Serif JP', 'Shippori Mincho', 'Josefin Sans', 'Playfair Display', 'Outfit', 'Noto Sans TC', 'Cinzel', 'Poiret One', 'Fredoka', 'Oswald', 'Special Elite', 'Orbitron', 'Zen Maru Gothic', 'Huninn', 'M PLUS Rounded 1c', 'Metamorphous', 'LXGW Marker Gothic', 'LXGW WenKai TC'] : [])])];
+  if (S.title !== 'none') ['400 40px "Playfair Display"', 'italic 400 40px "Playfair Display"', '700 40px Fredoka', '400 40px Metamorphous', '400 40px "LXGW Marker Gothic"'].forEach(q => document.fonts.load(q, txt).catch(() => {}));
   try {
     await Promise.all(fams.flatMap(f => [F.lw, F.cw, 700].map(w => document.fonts.load(`${w} 40px "${f}"`, txt).catch(() => {}))));
   } catch (e) {}
@@ -1684,6 +1981,36 @@ async function loadFonts() {
 }
 
 /* ---------- build UI ---------- */
+const TPICK = [ // [key, label, card style, sample style, sample text]
+  ['aurum', '鎏金史詩', 'background:radial-gradient(ellipse at 50% 60%,#2a1a08,#050403);color:#f1cf72', 'font:700 17px Cinzel,serif;transform:scaleX(.8);transform-origin:left;color:#f1cf72;text-shadow:0 1px 0 #6b4310,0 0 10px rgba(255,190,80,.6)', 'FINAL FANTASY'],
+  ['forged', '暗黑鍛鐵', 'background:radial-gradient(ellipse at 50% 60%,#2b2622,#0b0908);color:#d9d2c2', 'font:400 16px Metamorphous,serif;color:#d9d2c2;text-shadow:0 2px 0 #d2381a,0 3px 4px #000', 'FINAL FANTASY'],
+  ['chrome', '液態鉻', 'background:linear-gradient(135deg,#ece6f6,#c9d6f2);color:#2c2f45', 'font:700 18px Fredoka,sans-serif;color:#f4f6ff;-webkit-text-stroke:1px #5d6787;text-shadow:0 2px 0 #8792b8,0 0 8px #c8a2ff', 'FINAL FANTASY'],
+  ['snapshot', '手寫底片', 'background:linear-gradient(160deg,#c9a27a,#6b4f3a);color:#fffaf0', 'font:400 18px "LXGW Marker Gothic",cursive;transform:rotate(-3deg);text-decoration:underline;text-underline-offset:3px', 'Final Fantasy'],
+  ['filigree', '典雅花飾', 'background:#f6f2ec;color:#a86e46', 'font:400 15px "Playfair Display",serif;letter-spacing:.12em;color:transparent;-webkit-text-stroke:.8px #a86e46', 'FINAL FANTASY'],
+  ['cyber', '霓虹賽博', 'background:#0b0618;color:#f4fbff;border-left:4px solid #ff2bd6', 'font:700 15px Orbitron,sans-serif;text-shadow:-2px 0 #ff2bd6,2px 0 #00e5ff,0 0 8px #00e5ff', 'FF XIV'],
+  ['retro', '80 年代', 'background:linear-gradient(#1a0b3a,#3a0f4a 60%,#ff5fa2);color:#ffd1f0', 'font:italic 700 16px Outfit,sans-serif;color:#bfe3ff;text-shadow:0 0 6px #ff3d8b,2px 2px 0 #4a1a6a', 'FF XIV'],
+  ['scifi', '太空科幻', 'background:radial-gradient(ellipse at 50% 140%,#1b4c7a,#050a18 60%);color:#d6f1ff', 'font:600 13px "Josefin Sans",sans-serif;letter-spacing:.35em;text-shadow:0 0 6px #4fc3ff', 'FF XIV'],
+  ['ffzone', 'FF14 地區標題', 'background:radial-gradient(ellipse at 50% 55%,#3b5a8a,#0d1628);color:#f6e7bd', 'font:600 14px Cinzel,serif;text-shadow:0 0 8px rgba(255,225,160,.8)', '◆ FF XIV ◆']
+];
+$('#tpick').innerHTML = TPICK.map(([k, n, card, st, txt]) => `<button data-v="${k}" style="${card}"><em style="${st}">${txt}</em><small>${n}</small></button>`).join('');
+$$('#tpick button').forEach(b => b.addEventListener('click', () => { S.title = S.tlast = b.dataset.v; store(); loadFonts(); }));
+$('#titleOn').addEventListener('change', e => {
+  const pr = PRESETS.find(x => x[0] === S.preset), def = pr && pr[2].title && pr[2].title !== 'none' ? pr[2].title : 'aurum';
+  S.title = e.target.checked ? (TITLES[S.tlast] && S.tlast !== 'none' ? S.tlast : def) : 'none';
+  $('#titleSub').open = e.target.checked; store(); loadFonts(); draw();
+});
+$('#titleSub > summary').addEventListener('click', e => { if (S.title === 'none') { e.preventDefault(); $('#titleOn').focus(); } });
+$('#qttext').addEventListener('input', e => { S.ttext = e.target.value; store(); draw(); document.fonts.load(`600 40px "Cinzel"`, S.ttext).then(draw, () => {}); });
+const steps = $$('details.step'), subs = $$('details.sub');
+{ let open = 1, sub = []; try { open = +(localStorage.getItem('cal2027step') || 1); sub = JSON.parse(localStorage.getItem('cal2027sub') || '[]') || []; } catch (e) {}
+  steps.forEach(d => { d.open = +d.dataset.s === open; }); subs.forEach(d => { d.open = sub.includes(d.dataset.sub); }); }
+steps.forEach(d => d.addEventListener('toggle', () => { // opening one step folds the others away
+  if (!d.open) return;
+  steps.forEach(o => { if (o !== d) o.open = false; });
+  try { localStorage.setItem('cal2027step', d.dataset.s); } catch (e) {}
+  thumbs();
+}));
+subs.forEach(d => d.addEventListener('toggle', () => { try { localStorage.setItem('cal2027sub', JSON.stringify(subs.filter(x => x.open).map(x => x.dataset.sub))); } catch (e) {} }));
 $('#nFonts').innerHTML = Object.entries(NFONTS).map(([k, F]) => `<button data-v="${k}"><em style="font-family:${(F.big ? F.f.replace(/^"[^"]+",/, '') : F.f).replace(/"/g, "'")};font-weight:${F.w.replace('italic ', '')};${F.w.startsWith('italic') ? 'font-style:italic;' : ''}">名字 Aa</em><small>${F.n}</small></button>`).join('');
 if (!NFONTS[S.nfont]) S.nfont = 'ming'; // older saved choices (Latin-only fonts) fall back
 $$('#nFonts button').forEach(b => b.addEventListener('click', () => {
@@ -1803,8 +2130,12 @@ function withPreset(cfg, fn) { // render under a preset, then put every touched 
   const keys = [...new Set([...Object.keys(BASE), ...Object.keys(cfg), 'toff'])], old = {}; keys.forEach(k => { old[k] = S[k]; }); // toff too: the thumbnails blank it
   Object.assign(S, BASE, cfg, {toff: {}}); try { fn(); } finally { Object.assign(S, old); }
 }
-function presetThumbs() {
-  const [W, H] = dims(), dpr = Math.min(2, window.devicePixelRatio || 1);
+let thumbKey = '';
+function presetThumbs(force) {
+  const [W, H] = dims(), dpr = Math.min(2, window.devicePixelRatio || 1), ph = photos[S.m];
+  const key = [W, H, dpr, $('#presets').clientWidth, S.m, S.side, S.tone, S.ttext, S.nameOn, S.ntext, S.nfont, ph ? [ph.url, ph.zoom, ph.px, ph.py].join() : ''].join('|');
+  presetBtns.forEach((b, i) => b.setAttribute('aria-pressed', S.preset === PRESETS[i][0]));
+  if (!force && key === thumbKey) return; thumbKey = key;
   $('#presets').classList.toggle('wide', W > H);
   presetBtns.forEach((b, i) => {
     const c = b.querySelector('canvas'), tw = Math.max(60, c.clientWidth || 100) * dpr, k = tw / W;
@@ -1813,15 +2144,16 @@ function presetThumbs() {
     b.setAttribute('aria-pressed', S.preset === PRESETS[i][0]);
   });
 }
-let thumbT = 0; const thumbs = () => { clearTimeout(thumbT); thumbT = setTimeout(presetThumbs, 350); };
+let thumbT = 0, thumbF = false; const thumbs = force => { thumbF = thumbF || force === true; clearTimeout(thumbT); thumbT = setTimeout(() => { const fc = thumbF; thumbF = false; presetThumbs(fc); }, 350); };
 presetBtns.forEach((b, i) => b.addEventListener('click', () => {
-  applyPreset(PRESETS[i][0]); store(); loadFonts(); thumbs();
+  applyPreset(PRESETS[i][0]); store(); loadFonts(); thumbs(); draw();
 }));
 $('#up2').addEventListener('click', () => { if (!photos.some(Boolean) && S.m !== 0) { goMonth(0); draw(); } file.click(); });
-new ResizeObserver(thumbs).observe($('#presets'));
+new ResizeObserver(() => thumbs()).observe($('#presets'));
 (async () => { // fonts used by any preset, so the thumbnails look right
-  const fams = ['Cinzel', 'Poiret One', 'Fredoka', 'Oswald', 'Special Elite', 'Orbitron', 'Klee One', 'LXGW WenKai TC', 'Noto Serif TC', 'Cormorant Garamond', 'Playfair Display', 'M PLUS Rounded 1c'];
-  await Promise.all(fams.map(f => document.fonts.load(`600 40px "${f}"`, SAMPLE).catch(() => {}))); thumbs();
+  const fams = ['Cinzel', 'Poiret One', 'Fredoka', 'Oswald', 'Special Elite', 'Orbitron', 'Klee One', 'LXGW WenKai TC', 'Noto Serif TC', 'Cormorant Garamond', 'Playfair Display', 'M PLUS Rounded 1c', 'Metamorphous', 'LXGW Marker Gothic', 'Josefin Sans', 'Shippori Mincho'];
+  ['400 40px "Playfair Display"', '700 40px Fredoka'].forEach(q => document.fonts.load(q, SAMPLE).catch(() => {}));
+  await Promise.all(fams.map(f => document.fonts.load(`600 40px "${f}"`, SAMPLE).catch(() => {}))); thumbs(true);
 })();
 
 /* ---------- photos ---------- */
@@ -1842,12 +2174,44 @@ function loadFiles(files) {
   const start = S.m;
   list.forEach((f, i) => {
     const t = (start + i) % 13, url = URL.createObjectURL(f), img = new Image();
-    img.onload = () => { setPhoto(t, {img, url, blur: mkBlur(img), zoom: 1, px: .5, py: .5}); draw(); };
+    img.onload = () => { setPhoto(t, {img, url, blob: f, blur: mkBlur(img), zoom: 1, px: .5, py: .5}); draw(); };
     img.onerror = () => { URL.revokeObjectURL(url); say(`「${f.name}」無法讀取，請改用 JPG 或 PNG（iPhone 的 HEIC 可先轉成 JPG）。`); };
     img.src = url;
   });
   say(list.length > 1 ? `放入 ${list.length} 張照片，從${mlabel(start)}開始依序排入。` : '');
 }
+/* photos survive a reload: blobs and their crop live in IndexedDB (only in this browser) */
+const PDB = (() => { let p = null; return () => p || (p = new Promise((ok, no) => {
+  const r = indexedDB.open('cal2027', 1); r.onupgradeneeded = () => r.result.createObjectStore('photos'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+})); })();
+const savedBlob = Array(13).fill(undefined); let photoT = 0, photosReady = false;
+function photoSave() {
+  if (!photosReady || !window.indexedDB) return; clearTimeout(photoT);
+  photoT = setTimeout(() => PDB().then(db => {
+    const tx = db.transaction('photos', 'readwrite'), st = tx.objectStore('photos');
+    photos.forEach((p, i) => {
+      if (!p || !p.blob) { if (savedBlob[i] !== null) { st.delete(i); savedBlob[i] = null; } return; }
+      if (savedBlob[i] !== p.blob) { st.put(p.blob, i); savedBlob[i] = p.blob; }
+    });
+    st.put(photos.map(p => p && {zoom: p.zoom, px: p.px, py: p.py}), 'meta');
+  }).catch(() => {}), 600);
+}
+(async () => {
+  try {
+    const db = await PDB(), st = db.transaction('photos').objectStore('photos');
+    const get = k => new Promise(ok => { const r = st.get(k); r.onsuccess = () => ok(r.result); r.onerror = () => ok(undefined); });
+    const meta = (await get('meta')) || [], blobs = await Promise.all(Array.from({length: 13}, (_, i) => get(i)));
+    const urls = new Map(); // months that shared one photo share one blob URL
+    await Promise.all(blobs.map((b, i) => new Promise(ok => {
+      savedBlob[i] = b || null; if (!b || photos[i]) return ok();
+      const url = urls.get(b) || URL.createObjectURL(b); urls.set(b, url); const img = new Image(), m = meta[i] || {};
+      img.onload = () => { if (!photos[i]) photos[i] = {img, url, blob: b, blur: mkBlur(img), zoom: m.zoom || 1, px: m.px ?? .5, py: m.py ?? .5}; ok(); };
+      img.onerror = () => ok(); img.src = url;
+    })));
+    if (photos.some(Boolean)) { draw(); thumbs(true); }
+  } catch (e) {}
+  photosReady = true; photoSave();
+})();
 $('#del').addEventListener('click', () => { setPhoto(S.m, null); draw(); });
 $('#all').addEventListener('click', () => {
   const p = photos[S.m]; if (!p) return;
