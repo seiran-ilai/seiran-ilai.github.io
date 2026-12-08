@@ -12,7 +12,7 @@ function renderShell(){
   const L=(h,t,sub)=>`<a href="${h}" class="${sub?'sub ':''}${r===h||(h!=='#/'&&r.startsWith(h))?'on':''}">${t}</a>`;
   renderMbar();
   $('#nav').innerHTML=navHTML(L)+
-    `<div class="foot">${navCustomized()?'<a class="nreset" data-navreset="1">重設選單順序</a><br>':''}<span class="maker">製作人（Threads）<br><a href="https://www.threads.com/@ilainosu.ffxiv" target="_blank" rel="noopener" title="在 Threads 上追蹤製作人">@ilainosu.ffxiv</a></span><br>資料：Universalis<br>名稱：ffxiv-datamining-tc<br>本站為非官方粉絲作品<br>FINAL FANTASY XIV © SQUARE ENIX<br>${S.cons?'成分股更新於<br>'+new Date(S.cons.t).toLocaleString('zh-TW'):''}</div>`;
+    `<div class="foot">${navCustomized()?'<a class="nreset" data-navreset="1">重設選單順序</a><br>':''}<span class="maker">製作人（Threads）<br><a href="https://www.threads.com/@ilainosu.ffxiv" target="_blank" rel="noopener" title="在 Threads 上追蹤製作人">@ilainosu.ffxiv</a></span><br>資料 API：<a class="src" href="https://universalis.app/" target="_blank" rel="noopener" title="感謝 Universalis 與所有上傳市場資料的玩家">Universalis</a><br>名稱：ffxiv-datamining-tc<br>圖示：<a class="src" href="https://xivapi.com/" target="_blank" rel="noopener">XIVAPI</a><br>本站為非官方粉絲作品<br>FINAL FANTASY XIV © SQUARE ENIX<br>${S.cons?'成分股更新於<br>'+new Date(S.cons.t).toLocaleString('zh-TW'):''}</div>`;
   // 手機版：側欄頁尾移到頁面最下方；目前分頁捲到分頁列中間
   {const f=$('#nav .foot');$('#mfoot').innerHTML=f?f.innerHTML.replace(/<br>/g,'・'):''}
   if(matchMedia('(max-width:900px)').matches){const nv=$('#nav'),a=nv.querySelector('a.on');if(a)nv.scrollLeft=a.offsetLeft-nv.clientWidth/2+a.offsetWidth/2}

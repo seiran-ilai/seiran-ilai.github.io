@@ -58,7 +58,7 @@ nav .ng.dragging{background:#1b2230;outline:1px dashed var(--gold);opacity:.9}
 body.nav-dragging,body.nav-dragging *{cursor:grabbing!important;user-select:none}
 nav a{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 nav .nreset{color:var(--gold);cursor:pointer}
-.maker a,#mfoot a{color:var(--gold)}.maker a:hover,#mfoot a:hover{text-decoration:underline}
+.maker a,#mfoot a{color:var(--gold)}nav .foot a.src{padding:0;border-radius:0;display:inline}.foot a.src,#mfoot a.src{color:var(--gold)}.foot a.src:hover{background:none;text-decoration:underline}.maker a:hover,#mfoot a:hover{text-decoration:underline}
 nav .nedit-bar{display:flex;align-items:center;gap:6px;padding:4px 6px 8px;font-size:12px;color:var(--gold)}nav .nedit-bar span{margin-right:auto}
 nav .ng.edit{flex-direction:row;align-items:center;outline:1px dashed #3a4458}
 nav .ng.edit>a:not(:first-child){display:none}nav .ng.edit>a{flex:1}
