@@ -103,7 +103,7 @@ S.kopt=Object.assign({ov:'ma',sub:'vol'},lsGet('aex_kopt',{}));
 
 /* ========== 首頁 ========== */
 function rankTable(rows,col,title,sub){
-  return `<div class="panel"><h2>${title}<span class="muted">${sub||''}</span></h2><table><tr><th>名稱</th><th>股價</th><th>漲跌幅</th><th class="hm">${col.h}</th></tr>
+  return `<div class="panel"><h2>${title}<span class="muted">${sub||''}</span></h2><table class="rank"><tr><th>名稱</th><th>股價</th><th>漲跌幅</th><th class="hm">${col.h}</th></tr>
   ${rows.length?rows.map((r,i)=>`<tr class="row" data-go="#/item/${r.id}"><td><div class="name"><span class="rk">${i+1}</span><span class="code">${codeOf(r.id)}</span>${ico(ITEM[r.id])}<span>${esc(ITEM[r.id].n)}</span>${mainQ(r.id)?'<span class="hq">HQ</span>':''}</div></td>
   <td class="num ${cls(r.s.chg)}${fx(r.id,r.s.price)}">${fmt(r.s.price)}</td><td>${pctS(r.s.chg)}</td><td class="num hm">${col.f(r)}</td></tr>`).join(''):`<tr><td colspan="4" class="empty">暫無資料</td></tr>`}</table></div>`;
 }
@@ -137,7 +137,7 @@ function renderHome(){
     <div class="v num ${cls(ix.chg)}">${fmt(ix.v,2)}</div><div>${pct(ix.chg)}</div><div class="note">${ix.n} 檔計價</div>${sparkline(sp,90,30)}</div>`}).join('');
   let spread;
   if(S.scope)spread=`<div class="panel"><h2>跨服價差榜</h2><div class="empty">切回「陸行鳥 DC」才能比較各伺服器價差</div></div>`;
-  else{const sr=spreadRows();spread=`<div class="panel"><h2>跨服價差榜<span class="muted">近 7 日成交價</span></h2><table><tr><th>名稱</th><th>最低</th><th>最高</th><th>價差</th></tr>
+  else{const sr=spreadRows();spread=`<div class="panel"><h2>跨服價差榜<span class="muted">近 7 日成交價</span></h2><table class="rank"><tr><th>名稱</th><th>最低</th><th>最高</th><th>價差</th></tr>
     ${sr.map((r,i)=>`<tr class="row" data-go="#/item/${r.id}"><td><div class="name"><span class="rk">${i+1}</span><span class="code">${codeOf(r.id)}</span>${ico(ITEM[r.id])}<span>${esc(ITEM[r.id].n)}</span></div></td>
     <td class="num">${fmt(r.lo.p)} <span class="muted">${WN[r.lo.w]}</span></td><td class="num">${fmt(r.hi.p)} <span class="muted">${WN[r.hi.w]}</span></td><td class="num up">${fmt(r.sp,1)}%</td></tr>`).join('')||'<tr><td colspan=4 class="empty">暫無資料</td></tr>'}</table></div>`}
   $('#view').innerHTML=`<h1>看盤首頁 <span class="muted" style="font-size:13px;font-weight:400">${scopeName()}・今日（近 24 小時）對比前 7 日</span></h1>
@@ -257,7 +257,7 @@ async function renderItem(id,tok){
     <div class="meta"><div style="font-size:20px;font-weight:700"><span class="code" style="font-size:15px">${codeOf(id)}</span> ${esc(it.n)} ${q?'<span class="hq">HQ</span>':''}</div>
       <div class="muted">${secName}・${esc(CATS[it.cat]||'')}・${scopeName()}</div></div>
     <div class="qbig"><span class="p num ${cls(s.chg)}${fx(id,s.price)}">${fmt(s.price)}</span>
-      <div>${signed(s.diff)}　${pctS(s.chg)}</div></div>
+      <div>${signed(s.diff)}　${pctS(s.chg)}</div>${!s.today.length&&esScope.length?`<div class="muted qnote">今日無成交・最後成交 ${ago(Math.max(...esScope.map(x=>x.t))*1000)}</div>`:''}</div>
     <div class="qgrid">${qb('開盤',fmt(s.open),s.open!=null&&refP!=null?cls(s.open-refP):'')}${qb('最高',fmt(s.high),s.high!=null&&refP!=null?cls(s.high-refP):'')}${qb('最低',fmt(s.low),s.low!=null&&refP!=null?cls(s.low-refP):'')}${qb('參考價',fmt(s.pP))}
       ${qb('振幅',s.amp!=null?fmt(s.amp,2)+'%':'—')}${qb('成交量',fmt(s.vol))}${qb('成交額',fmtBig(s.amt))}${qb('量比',s.vr!=null?fmt(s.vr,2):'—',s.vr>=2?'up':'')}</div>
     <div style="margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
@@ -268,11 +268,11 @@ async function renderItem(id,tok){
     </div>
   </div>
   <div class="grid" style="grid-template-columns:1fr 340px;margin-bottom:14px">
-    <div class="panel"><h2 style="flex-wrap:wrap">
+    <div class="panel"><h2 style="flex-wrap:wrap"><div class="kctl">
       <span class="seg"><button data-mode="tick" class="${mode==='tick'?'on':''}">分時</button><button data-mode="hour" class="${mode==='hour'?'on':''}">小時 K</button><button data-mode="day" class="${mode==='day'?'on':''}">日 K</button><button data-mode="week" class="${mode==='week'?'on':''}">週 K</button></span>
       ${mode==='day'?`<span class="seg">${KRANGES.map(([v,n])=>`<button data-krange="${v}" class="${(ko.range||30)===v?'on':''}">${n}</button>`).join('')}</span>`:''}
       ${mode!=='tick'?`<span class="seg"><button data-kov="ma" class="${ko.ov==='ma'?'on':''}">均線</button><button data-kov="boll" class="${ko.ov==='boll'?'on':''}">布林</button><button data-kov="none" class="${ko.ov==='none'?'on':''}">無</button></span>
-      <span class="seg"><button data-ksub="vol" class="${ko.sub==='vol'?'on':''}">量</button><button data-ksub="kd" class="${ko.sub==='kd'?'on':''}">KD</button><button data-ksub="rsi" class="${ko.sub==='rsi'?'on':''}">RSI</button><button data-ksub="macd" class="${ko.sub==='macd'?'on':''}">MACD</button></span>`:''}
+      <span class="seg"><button data-ksub="vol" class="${ko.sub==='vol'?'on':''}">量</button><button data-ksub="kd" class="${ko.sub==='kd'?'on':''}">KD</button><button data-ksub="rsi" class="${ko.sub==='rsi'?'on':''}">RSI</button><button data-ksub="macd" class="${ko.sub==='macd'?'on':''}">MACD</button></span>`:''}</div>
       <span class="muted">${mode==='tick'?'近 24 小時・每 10 分鐘':mode==='day'?`近 ${ko.range||30} 日`:mode==='week'?'近 1 年・每根一週':'近 72 小時'}${(mode==='tick'?removed:kRemoved)?'・已排除 '+(mode==='tick'?removed:kRemoved)+' 筆極端成交':''}${(mode==='tick'?capped:kCapped)?`・<span class="up">達 ${kL?'9,999':'999'} 筆上限，只涵蓋約 ${fmt(mode==='tick'?span:kSpan,1)} 天</span>`:''}${kdays>30&&!kL?'・<span class="up">長期資料讀取失敗，先顯示 30 天</span>':''}</span></h2>
       <div class="chartbox" id="kbox"><canvas style="height:${chartH}px"></canvas><div class="tip"></div></div></div>
     <div class="grid" style="align-content:start">
@@ -319,7 +319,7 @@ function renderServers(){
   const rows=WORLDS.map(([id,n])=>({id,n,ix:indexOf(ids,id),a:worldAgg(id)}));
   const tot=rows.reduce((s,r)=>s+r.a.amt,0)||1;
   const heat=v=>{if(v==null)return 'background:#151a24;color:#555';const a=Math.min(1,Math.abs(v)/15);return `background:${v>=0?`rgba(255,77,85,${.12+a*.6})`:`rgba(34,192,122,${.12+a*.6})`};color:#fff`};
-  $('#view').innerHTML=`<h1>伺服器 <span class="muted" style="font-size:13px;font-weight:400">陸行鳥 DC 8 個伺服器・以成分股計算・點列切換範圍</span></h1>
+  $('#view').innerHTML=`<h1>伺服器 <span class="muted" style="font-size:13px;font-weight:400">陸行鳥 DC ${WORLDS.length} 個伺服器・以成分股計算・點列切換範圍</span></h1>
   <div class="panel" style="margin-bottom:14px"><table class="t-srv"><tr><th>伺服器</th><th>伺服器指數</th><th>漲跌幅</th><th>今日成交量</th><th>今日成交額</th><th>前 7 日日均額</th><th>成交額變化</th><th>市佔率</th><th>活躍買家</th><th>資料新鮮度</th><th>稅率</th></tr>
   ${rows.map(r=>{const avg=r.a.pamt/7;return `<tr class="row" data-world="${r.id}"><td><b>${r.n}</b>${S.scope===r.id?' <span class="tag">目前範圍</span>':''}${!S.upload[r.id]?' <span class="tag">近期無人上傳</span>':''}</td>
    <td class="num ${cls(r.ix.chg)}">${fmt(r.ix.v,2)}</td><td>${pct(r.ix.chg)}</td><td class="num">${fmt(r.a.vol)}</td><td class="num">${fmtBig(r.a.amt)}</td><td class="num">${fmtBig(avg)}</td>
@@ -480,8 +480,8 @@ function wallSeries(tok,rg){
   if(v.startsWith('c_')&&!customOf(v))return null;
   const ids=sectorIds(v);
   let num=new Array(R.n).fill(0),den=0;const vol=new Array(R.n).fill(0);
-  ids.forEach(id=>{const st=stats(id);if(!(st.dAmt>0))return;const s=bucketSeries(st.es,start,R.step,R.n);if(!s)return;
-    const p=s.p.map(v=>v??s.p[s.fi]);for(let i=0;i<R.n;i++){num[i]+=st.dAmt*p[i]/p[0];vol[i]+=s.vol[i]*p[i]}den+=st.dAmt});
+  ids.forEach(id=>{const st=stats(id);if(!(st.dAmt>0)||st.prev.length<MIN_PREV)return;const s=bucketSeries(st.es,start,R.step,R.n);if(!s)return;
+    const p=s.p.map(v=>v??s.p[s.fi]);for(let i=0;i<R.n;i++){num[i]+=st.dAmt*clampR(p[i]/p[0]);vol[i]+=s.vol[i]*p[i]}den+=st.dAmt});
   if(!den)return null;
   return {p:num.map(x=>1000*x/den),vol,start,abs:false,fi:0};
 }

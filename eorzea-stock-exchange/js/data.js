@@ -3,11 +3,15 @@
 /* ========== 資料載入 ========== */
 function normEntries(arr){return (arr||[]).filter(x=>!CLOSED.has(x.worldID)).map(x=>({t:x.timestamp,p:x.pricePerUnit,q:x.quantity,hq:!!x.hq,w:x.worldID,b:x.buyerName||''}))}
 const EXT=3;
+const MIN_PREV=3;   // 前 7 日至少要有幾筆成交，漲跌幅才算數（太少筆的參考價不可靠）
+// 指數裡單一成分股的漲跌倍數上下限，避免一筆極端成交拉爆整個指數
+const clampR=r=>Math.min(EXT,Math.max(1/EXT,r));
 function cleanEntries(e){
   const out=[];let removed=0;
   for(const q of [false,true]){
     const g=e.filter(x=>x.hq===q).sort((a,b)=>a.t-b.t);
-    if(g.length<5){out.push(...g);continue}
+    // 3 筆以上就能用中位數判斷誰是極端值；只有 1～2 筆時無從比較，交給 MIN_PREV 處理
+    if(g.length<3){out.push(...g);continue}
     g.forEach((x,i)=>{const win=g.slice(Math.max(0,i-10),i+11);const m=wmedian(win);
       if(m&&(x.p>m*EXT||x.p<m/EXT))removed++;else out.push(x)});
   }
@@ -229,8 +233,9 @@ function statsOf(e,q,world){
   const open=td.length?td[0].p:null,high=tp.length?Math.max(...tp):null,low=tp.length?Math.min(...tp):null;
   const prevHigh=pp.length?Math.max(...pp):null,prevLow=pp.length?Math.min(...pp):null;
   const dVol0=cov>=0.5?prevVol/cov:null;
-  return {pT,pP,price:pT??pP,chg:(pT!=null&&pP!=null)?(pT/pP-1)*100:null,cov,truncated:cov<7,
-    open,high,low,prevHigh,prevLow,diff:(pT!=null&&pP!=null)?pT-pP:null,amp:(high!=null&&pP)?(high-low)/pP*100:null,
+  const ok=pT!=null&&pP!=null&&prev.length>=MIN_PREV;
+  return {pT,pP,price:pT??pP,chg:ok?(pT/pP-1)*100:null,cov,truncated:cov<7,thin:pT!=null&&pP!=null&&!ok,
+    open,high,low,prevHigh,prevLow,diff:ok?pT-pP:null,amp:(high!=null&&pP)?(high-low)/pP*100:null,
     vr:dVol0>0?td.reduce((a,x)=>a+x.q,0)/dVol0:null,
     vol:sum(today,x=>x.q),amt:sum(today,x=>x.q*x.p),prevVol,prevAmt,
     dVol:cov>=0.5?prevVol/cov:null,dAmt:cov>=0.5?prevAmt/cov:null,es,today,prev};
@@ -241,16 +246,16 @@ function stats(id,world=S.scope){
 }
 function indexOf(ids,world=S.scope){
   let num=0,den=0,n=0;
-  ids.forEach(id=>{const s=stats(id,world);if(s.pT!=null&&s.pP!=null&&s.dAmt>0){num+=s.dAmt*s.pT/s.pP;den+=s.dAmt;n++}});
+  ids.forEach(id=>{const s=stats(id,world);if(s.chg!=null&&s.dAmt>0){num+=s.dAmt*clampR(s.pT/s.pP);den+=s.dAmt;n++}});
   return den?{v:1000*num/den,chg:(num/den-1)*100,n}:{v:null,chg:null,n:0};
 }
 function indexSeries(ids,world=S.scope){
   const now=nowS();const pts=[];const base={},w={},last={};
-  ids.forEach(id=>{const s=stats(id,world);if(s.pP!=null&&s.dAmt>0){base[id]=s.pP;w[id]=s.dAmt;last[id]=s.pP}});
+  ids.forEach(id=>{const s=stats(id,world);if(s.pP!=null&&s.dAmt>0&&s.prev.length>=MIN_PREV){base[id]=s.pP;w[id]=s.dAmt;last[id]=s.pP}});
   const keys=Object.keys(base);if(!keys.length)return [];
   for(let k=7;k>=0;k--){
     const a=now-(k+1)*DAY,b=now-k*DAY;let num=0,den=0;
-    keys.forEach(id=>{const es=stats(id,world).es.filter(x=>x.t>=a&&x.t<b);const p=wmedian(es);if(p!=null)last[id]=p;num+=w[id]*last[id]/base[id];den+=w[id]});
+    keys.forEach(id=>{const es=stats(id,world).es.filter(x=>x.t>=a&&x.t<b);const p=wmedian(es);if(p!=null)last[id]=p;num+=w[id]*clampR(last[id]/base[id]);den+=w[id]});
     pts.push({label:k===0?'今日':`-${k}日`,v:1000*num/den});
   }
   return pts;

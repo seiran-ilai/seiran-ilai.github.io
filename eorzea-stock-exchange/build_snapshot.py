@@ -84,7 +84,7 @@ def clean(es):
     out, removed = [], 0
     for q in (False, True):
         g = sorted((x for x in es if x['hq'] == q), key=lambda x: x['t'])
-        if len(g) < 5:
+        if len(g) < 3:  # 3 筆以上就能用中位數判斷極端值（與 data.js 的 cleanEntries 一致）
             out += g
             continue
         for i, x in enumerate(g):

@@ -23,7 +23,9 @@ async function route(){
 document.addEventListener('click',ev=>{
   const t=ev.target;
   const s=t.closest('[data-star]');if(s){ev.stopPropagation();const id=+s.dataset.star;const i=S.watch.indexOf(id);i>=0?S.watch.splice(i,1):S.watch.push(id);lsSet('aex_watch',S.watch);
-    if(s.classList.contains('star'))s.classList.toggle('on');else route();toast(i>=0?'已移出自選股':'已加入自選股');return}
+    // 只更新按鈕本身，不整頁重畫（自選股頁要移除那一列，才重畫）
+    if(s.classList.contains('star'))s.classList.toggle('on');else if(s.tagName==='BUTTON'&&!location.hash.startsWith('#/watch'))s.textContent=i>=0?'☆ 加入自選':'★ 已加入自選';else route();
+    toast(i>=0?'已移出自選股':'已加入自選股');return}
   const lg=t.closest('[data-log]');if(lg){openLog(lg.dataset.log?+lg.dataset.log:null);return}
   const ed=t.closest('[data-edit]');if(ed){openLog(null,ed.dataset.edit);return}
   const dl=t.closest('[data-del]');if(dl){if(confirm('確定刪除這筆紀錄？')){const r=S.journal.find(x=>x.id===dl.dataset.del);pushUndo(`刪除紀錄 ${ITEM[r?.itemId]?.n||''}`);S.journal=S.journal.filter(x=>x.id!==dl.dataset.del);saveJournal();route()}return}
@@ -31,8 +33,17 @@ document.addEventListener('click',ev=>{
   const md=t.closest('[data-mode]');if(md){ITEMV.mode=md.dataset.mode;route();return}
   const qb=t.closest('[data-q]');if(qb){const id=+location.hash.split('/')[2];S.qual[id]=qb.dataset.q==='1';lsSet('aex_qual',S.qual);S.memo.clear();route();return}
   const wr=t.closest('[data-world]');if(wr&&wr.classList.contains('row')){setScope(+wr.dataset.world);if(location.hash.startsWith('#/servers'))location.hash='#/';return}
-  const go=t.closest('[data-go]');if(go){location.hash=go.dataset.go;return}
+  const go=t.closest('[data-go]');if(go){if(ev.ctrlKey||ev.metaKey||ev.shiftKey)openNewTab(go.dataset.go);else location.hash=go.dataset.go;return}
 });
+/* 可點擊的卡片、表格列（data-go）：Ctrl／⌘／中鍵開新分頁，鍵盤 Tab 可選到、Enter 開啟 */
+const openNewTab=h=>window.open(location.pathname+location.search+h,'_blank','noopener');
+document.addEventListener('mousedown',ev=>{if(ev.button===1&&ev.target.closest('[data-go]'))ev.preventDefault()});  // 中鍵不要進入自動捲動
+document.addEventListener('auxclick',ev=>{if(ev.button!==1)return;const go=ev.target.closest('[data-go]');if(go){ev.preventDefault();openNewTab(go.dataset.go)}});
+document.addEventListener('keydown',ev=>{
+  if((ev.key==='Enter'||ev.key===' ')&&ev.target.matches?.('[data-go][tabindex]')){ev.preventDefault();ev.target.click()}
+});
+function markGo(root){root.querySelectorAll('[data-go]:not([tabindex])').forEach(el=>{el.tabIndex=0;el.setAttribute('role','link')})}
+new MutationObserver(()=>markGo($('#view'))).observe($('#view'),{childList:true,subtree:true});
 $('#modal').addEventListener('mousedown',ev=>{if(ev.target.id==='modal')closeModal()});
 function setScope(v){S.scope=v||null;lsSet('aex_scope',S.scope);S.memo.clear();loadTicker();route()}
 $('#scope').onchange=ev=>setScope(+ev.target.value);
@@ -67,3 +78,5 @@ $('#refresh').onclick=manualRefresh;
   loadTicker();
   planRefresh();
 })();
+// PWA：可加到主畫面、靜態檔離線快取（行情資料仍即時抓取）
+if('serviceWorker' in navigator&&isSecureContext)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(e=>console.warn('sw',e)));

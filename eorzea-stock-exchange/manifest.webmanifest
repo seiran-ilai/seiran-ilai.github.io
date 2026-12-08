@@ -1,0 +1,16 @@
+{
+  "name": "艾奧傑亞證券交易所",
+  "short_name": "艾奧證交所",
+  "description": "把 FF14 繁中服陸行鳥 DC 的市場板做成股票看盤 App",
+  "lang": "zh-Hant",
+  "start_url": "./#/",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0a0d13",
+  "theme_color": "#0a0d13",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
