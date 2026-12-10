@@ -46,6 +46,12 @@ export interface Stock {
   today: Candle; intraday: number[]; intraVol?: number[]; hist: Candle[];
 }
 export interface Holding { qty: number; cost: number }
+export interface Order {
+  id: number; sid: number; side: 'buy' | 'sell'; type: 'limit' | 'market';
+  price: number; qty: number; filled: number; amount: number;
+  status: 'open' | 'filled' | 'cancelled' | 'expired'; day: number; tick: number;
+  reserve: number;   // 買單圈存的現金（含稅）
+}
 export interface GameEvent {
   id: number; type: string; day: number; targets: number[]; title: string; text: string; rumor: string;
 }
@@ -63,6 +69,8 @@ export interface State {
   assetsHist: number[]; checksPassed: number[];
   pnlById: Record<number, number>;
   announcedDay?: number;  // 已經公告過事件的日子（公告當下先暫停，價格還沒動）
+  orders?: Order[]; nextOrderId?: number;
+  notes?: string[];     // 成交回報等小通知，畫面讀完清掉（不會暫停遊戲）
   pending: string[];   // 給畫面的通知（事件、週結算等），畫面讀完清掉
 }
 
@@ -185,6 +193,7 @@ function eventEffect(ev: GameEvent, t: number): { mult: number; vol: number } {
 /* ---------- 時間推進 ---------- */
 export function assets(s: State): number {
   let v = s.cash;
+  for (const o of s.orders || []) if (o.status === 'open') v += o.reserve;
   for (const id in s.holdings) v += s.holdings[id].qty * byId(s, +id).p;
   return v;
 }
@@ -217,6 +226,7 @@ export function step(s: State): boolean {
   for (const x of s.stocks) {
     let mult = 1, volm = 1;
     for (const ev of s.events) if (ev.targets.includes(x.id)) { const e = eventEffect(ev, tDay - ev.day); mult *= e.mult; volm *= e.vol; }
+    const prevP = x.p;
     const prevMult = x.eventMult;
     x.eventMult = mult; x.volMult = volm;
     const R = REGIME[x.regime];
@@ -235,6 +245,7 @@ export function step(s: State): boolean {
     const v = Math.max(0, Math.round(x.vel / TICKS * volm * (0.4 + nextRand(s) * 1.2)));
     x.today.v += v; x.today.h = Math.max(x.today.h, x.p); x.today.l = Math.min(x.today.l, x.p); x.today.c = x.p;
     x.intraday.push(x.p); (x.intraVol ||= [0]).push(v);
+    matchResting(s, x, prevP, v);
     if (v > 0 && nextRand(s) < 0.06) s.tape.push({ day: d, tick: tk, id: x.id, price: Math.round(x.p), qty: Math.max(1, Math.round(v * nextRand(s))) });
   }
   // 亂掛價：當天中午出現一筆 10 倍成交（只出現在影線與跑馬燈）
@@ -251,6 +262,13 @@ export function step(s: State): boolean {
 
 function endOfDay(s: State): boolean {
   let pause = false;
+  // 當日有效（ROD）：收盤還沒成交的委託自動取消，退回圈存
+  for (const o of s.orders || []) if (o.status === 'open') {
+    o.status = 'expired'; s.cash += o.reserve; o.reserve = 0;
+    const x = byId(s, o.sid);
+    s.news.push({ day: s.day, tick: TICKS - 1, kind: 'trade', text: `委託到期：${o.side === 'buy' ? '買進' : '賣出'}「${x.name}」${fmt(o.qty - o.filled)} 個 @ ${fmt(o.price)} 收盤前沒有成交，已自動取消`, ids: [o.sid] });
+  }
+  if (s.orders && s.orders.length > 200) s.orders = s.orders.filter(o => o.status === 'open' || o.day >= s.day - 2);
   for (const x of s.stocks) {
     x.hist.push({ ...x.today });
     if (x.hist.length > 60) x.hist.shift();
@@ -330,6 +348,111 @@ export function trade(s: State, id: number, side: 'buy' | 'sell', qty: number): 
   s.trades.push(t);
   return { ok: true, msg: `${side === 'buy' ? '買進' : '賣出'} ${x.name} ${fmt(qty)} 個，成交價約 ${fmt(q.price)}`, trade: t };
 }
+/* ---------- 委託單與撮合 ---------- */
+export function tickSize(p: number) { return Math.max(1, Math.round(Math.pow(10, Math.floor(Math.log10(Math.max(1, p))) - 2))); }
+export function limitRange(x: Stock) { const st = tickSize(x.ref); return { lo: Math.max(1, Math.ceil(x.ref * (1 - LIMIT) / st) * st), hi: Math.floor(x.ref * (1 + LIMIT) / st) * st, step: st }; }
+export function bestAsk(x: Stock) { const st = tickSize(x.p); return Math.ceil(x.p / st) * st; }
+export function bestBid(x: Stock) { return Math.max(1, bestAsk(x) - tickSize(x.p)); }
+export function lockedQty(s: State, sid: number) { let n = 0; for (const o of s.orders || []) if (o.status === 'open' && o.side === 'sell' && o.sid === sid) n += o.qty - o.filled; return n; }
+export function sellable(s: State, sid: number) { return Math.max(0, (s.holdings[sid]?.qty || 0) - lockedQty(s, sid)); }
+export function maxBuyAt(s: State, price: number) { return Math.max(0, Math.floor(s.cash / (price * (1 + taxRate(s))))); }
+export function openOrders(s: State) { return (s.orders || []).filter(o => o.status === 'open'); }
+
+function fillOrder(s: State, o: Order, q: number, price: number) {
+  const x = byId(s, o.sid);
+  const remBefore = o.qty - o.filled;
+  if (o.side === 'buy') {
+    const gross = price * q, total = gross * (1 + taxRate(s));
+    const rel = o.reserve * (q / remBefore);
+    o.reserve -= rel; s.cash += rel - total;
+    const h = s.holdings[o.sid] || { qty: 0, cost: 0 }; h.qty += q; h.cost += total; s.holdings[o.sid] = h;
+    s.trades.push({ day: s.day, tick: s.tick, id: o.sid, side: 'buy', qty: q, price, total });
+  } else {
+    const h = s.holdings[o.sid]; const avg = h.cost / h.qty; const gross = price * q; const pnl = gross - avg * q;
+    s.cash += gross; h.qty -= q; h.cost -= avg * q; if (h.qty <= 0) delete s.holdings[o.sid];
+    s.pnlById[o.sid] = (s.pnlById[o.sid] || 0) + pnl;
+    s.trades.push({ day: s.day, tick: s.tick, id: o.sid, side: 'sell', qty: q, price, total: gross, pnl });
+  }
+  o.filled += q; o.amount += price * q;
+  if (o.filled >= o.qty) { o.status = 'filled'; if (o.side === 'buy') { s.cash += o.reserve; o.reserve = 0; } }
+  x.today.v += q;
+  const last = s.trades[s.trades.length - 1];
+  const msg = `成交回報：${o.side === 'buy' ? '買進' : '賣出'}「${x.name}」${fmt(q)} 個 @ ${fmt(price)}${o.filled < o.qty ? `（已成交 ${fmt(o.filled)}／${fmt(o.qty)}）` : ''}${last.pnl != null ? `，${last.pnl >= 0 ? '賺' : '賠'} ${fmt(Math.abs(last.pnl))}` : ''}`;
+  s.news.push({ day: s.day, tick: s.tick, kind: 'trade', text: msg, ids: [o.sid] });
+  (s.notes ||= []).push(msg);
+}
+/** 新委託進來時，能馬上跟市場上的掛單成交的部分先成交（價格越差的檔位越後面吃） */
+function matchNow(s: State, o: Order) {
+  const x = byId(s, o.sid);
+  let rem = o.qty - o.filled; if (rem <= 0) return;
+  if (o.side === 'buy') {
+    const ask = bestAsk(x); if (o.price < ask) return;
+    let q = rem, avg = 0;
+    for (;;) { avg = Math.max(ask, x.p * (1 + impactOf(s, x, q))); if (avg <= o.price || q <= 1) break; q = Math.floor(q * 0.8); }
+    if (avg > o.price) return;
+    const imp = impactOf(s, x, q);
+    fillOrder(s, o, q, Math.round(avg));
+    x.p = Math.min(x.ref * (1 + LIMIT), x.p * (1 + imp * 0.5));
+  } else {
+    const bid = bestBid(x); if (o.price > bid) return;
+    let q = rem, avg = 0;
+    for (;;) { avg = Math.min(bid, x.p * (1 - impactOf(s, x, q))); if (avg >= o.price || q <= 1) break; q = Math.floor(q * 0.8); }
+    if (avg < o.price) return;
+    const imp = impactOf(s, x, q);
+    fillOrder(s, o, q, Math.round(avg));
+    x.p = Math.max(x.ref * (1 - LIMIT), x.p * (1 - imp * 0.5));
+  }
+  x.today.h = Math.max(x.today.h, x.p); x.today.l = Math.min(x.today.l, x.p); x.today.c = x.p;
+}
+/** 每小段：價格走到你的掛價時，依當時成交量分批成交，成交價就是你的掛價 */
+function matchResting(s: State, x: Stock, prevP: number, tickVol: number) {
+  if (!s.orders) return;
+  for (const o of s.orders) {
+    if (o.status !== 'open' || o.sid !== x.id) continue;
+    const touched = o.side === 'buy' ? Math.min(prevP, x.p) <= o.price : Math.max(prevP, x.p) >= o.price;
+    if (!touched) continue;
+    // 價格穿過你的掛價越多，成交越多；剛好碰到時只成交一部分（排隊）
+    const through = o.side === 'buy' ? (o.price - Math.min(prevP, x.p)) / o.price : (Math.max(prevP, x.p) - o.price) / o.price;
+    const share = Math.min(1, 0.35 + through * 20);
+    const q = Math.min(o.qty - o.filled, Math.max(1, Math.round(tickVol * share)));
+    fillOrder(s, o, q, o.price);
+  }
+}
+export function placeOrder(s: State, sid: number, side: 'buy' | 'sell', type: 'limit' | 'market', price: number, qty: number): { ok: boolean; msg: string; order?: Order } {
+  if (s.over) return { ok: false, msg: '遊戲已結束' };
+  s.orders ||= []; s.nextOrderId ||= 1;
+  qty = Math.floor(qty);
+  if (!(qty > 0)) return { ok: false, msg: '請輸入數量' };
+  const x = byId(s, sid);
+  if (side === 'sell' && qty > sellable(s, sid)) return { ok: false, msg: `可賣數量只有 ${fmt(sellable(s, sid))} 個（掛單中的不能重複賣）` };
+  if (type === 'market') {
+    const r = trade(s, sid, side, qty);
+    if (!r.ok) return r;
+    const t = r.trade!;
+    const o: Order = { id: s.nextOrderId++, sid, side, type, price: Math.round(t.price), qty, filled: qty, amount: t.price * qty, status: 'filled', day: s.day, tick: s.tick, reserve: 0 };
+    s.orders.push(o);
+    const msg = `成交回報：市價${side === 'buy' ? '買進' : '賣出'}「${x.name}」${fmt(qty)} 個，均價 ${fmt(t.price)}${t.pnl != null ? `，${t.pnl >= 0 ? '賺' : '賠'} ${fmt(Math.abs(t.pnl))}` : ''}`;
+    s.news.push({ day: s.day, tick: s.tick, kind: 'trade', text: msg, ids: [sid] }); (s.notes ||= []).push(msg);
+    return { ok: true, msg, order: o };
+  }
+  const { lo, hi, step } = limitRange(x);
+  price = Math.round(price / step) * step;
+  if (price < lo || price > hi) return { ok: false, msg: `價格要在跌停 ${fmt(lo)} 到漲停 ${fmt(hi)} 之間` };
+  let reserve = 0;
+  if (side === 'buy') { reserve = price * qty * (1 + taxRate(s)); if (reserve > s.cash + 1e-6) return { ok: false, msg: '現金不夠（掛買單要先圈存「價格 × 數量 + 5% 稅」）' }; s.cash -= reserve; }
+  const o: Order = { id: s.nextOrderId++, sid, side, type, price, qty, filled: 0, amount: 0, status: 'open', day: s.day, tick: s.tick, reserve };
+  s.orders.push(o);
+  matchNow(s, o);
+  const msg = o.status === 'filled' ? '委託已全部成交' : o.filled > 0 ? `委託部分成交 ${fmt(o.filled)}／${fmt(o.qty)}，其餘繼續掛單` : `委託已送出：${side === 'buy' ? '買進' : '賣出'} ${fmt(qty)} 個 @ ${fmt(price)}，等價格到了才會成交`;
+  return { ok: true, msg, order: o };
+}
+export function cancelOrder(s: State, id: number) {
+  const o = (s.orders || []).find(z => z.id === id);
+  if (!o || o.status !== 'open') return false;
+  o.status = 'cancelled'; s.cash += o.reserve; o.reserve = 0;
+  return true;
+}
+
 export function learn(s: State, key: string) {
   if (s.skillPoints <= 0 || s.skills.includes(key)) return false;
   s.skills.push(key); s.skillPoints--; return true;
