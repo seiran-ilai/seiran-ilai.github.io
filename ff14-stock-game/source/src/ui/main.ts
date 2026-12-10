@@ -564,7 +564,7 @@ function showNext() {
       recipe: '新需求出現時，價格常常連續漲停好幾天，之後會回落到比原本高一點的位置。',
       primal: '備戰需求是短期的，熱潮過後價格會慢慢回來。',
       festival: '節慶買氣只維持幾天。',
-      undercut: '賣家互相削價時，價格會一天比一天低。手上有貨的話要決定：跟著降價賣掉，還是先抱著等殺價結束？',
+      undercut: '削價大約持續 4 天，之後賣家退場，第 5～10 天價格會慢慢回到原本水準。手上有貨可以先賣掉避開；想抄底就等第 4、5 天跌勢停下來再買。',
       troll: '跑馬燈上出現的天價成交，通常只是有人斗內或亂掛價。看成交量和隔天的價格就知道是不是真的漲了。',
     };
     modal(`<h2>${ev.type === 'troll' ? '⚠ ' : '📢 '}${ev.title}</h2><p>${esc(ev.text)}</p><div class="chips">${chips}</div><p class="mut" style="font-size:13px">💡 ${hint[ev.type] || ''}</p><div class="btns"><button class="primary" data-close>知道了</button></div>`);

@@ -203,7 +203,7 @@ function makeEvent(s: State, id: number, type: string, day: number): GameEvent {
     }
     case 'undercut': {
       const t = pickN(s.stocks.filter(x => x.arch === 'undercut' || x.sector === 'material'), 1);
-      return { id, type, day, targets: t, title: '殺價戰爆發', text: `${names(t)} 的賣家開始互相削價，每天越賣越便宜。`, rumor: `市場上好像有一批新的賣家要進場……` };
+      return { id, type, day, targets: t, title: '殺價戰爆發', text: `${names(t)} 的賣家開始互相削價，每天越賣越便宜。通常殺個 4 天左右，賣家沒利潤就會退場，價格再慢慢回來。`, rumor: `市場上好像有一批新的賣家要進場……` };
     }
     default: {
       const t = pickN(s.stocks, 1);
@@ -221,7 +221,13 @@ function eventEffect(ev: GameEvent, t: number): { mult: number; vol: number } {
     case 'recipe': { const peak = 2.0, settle = 1.3; const m = t < 1 ? 1 + (peak - 1) * t : settle + (peak - settle) * Math.pow(0.5, (t - 1) / 2); return { mult: m, vol: t < 4 ? 3 : 1.3 }; }
     case 'primal': { const m = t < 1 ? 1 + 0.4 * t : t < 5 ? 1.4 : Math.max(1, 1.4 - 0.15 * (t - 5)); return { mult: m, vol: t < 5 ? 2 : 1 }; }
     case 'festival': return { mult: t < 4 ? 1.3 : Math.max(1, 1.3 - 0.1 * (t - 4)), vol: t < 4 ? 1.6 : 1 };
-    case 'undercut': return { mult: Math.pow(0.98, Math.min(4, t)), vol: 1.2 };
+    case 'undercut': {
+      // 前 4 天每天約 −2%；第 5～10 天賣家退場，價格慢慢回到原本水準
+      const low = Math.pow(0.98, 4);
+      if (t < 4) return { mult: Math.pow(0.98, t), vol: 1.4 };
+      if (t < 10) { const k = (t - 4) / 6; return { mult: low + (1 - low) * (1 - Math.cos(Math.PI * k)) / 2, vol: 1.1 }; }
+      return { mult: 1, vol: 1 };
+    }
     default: return { mult: 1, vol: 1 };
   }
 }
