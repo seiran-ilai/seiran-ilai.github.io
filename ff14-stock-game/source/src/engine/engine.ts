@@ -283,6 +283,7 @@ export function step(s: State): boolean {
     x.today.troll = tp; s.tape.push({ day: d, tick: tk, id: x.id, price: tp, qty: 1, troll: true });
   }
   if (s.tape.length > 120) s.tape.splice(0, s.tape.length - 120);
+  if (s.news.length > 300) s.news.splice(0, s.news.length - 300);
 
   s.tick++;
   if (s.tick >= TICKS) pause = endOfDay(s) || pause;

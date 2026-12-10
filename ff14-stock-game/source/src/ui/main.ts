@@ -5,6 +5,14 @@ import {
 } from '../engine/engine';
 
 const SAVE_KEY = 'aex-game-v01';
+// 多視窗：主視窗跑遊戲時間並存檔；下單視窗（?pane=1~3）只負責顯示與送出指令，用 BroadcastChannel 同步
+const PANE = +(new URLSearchParams(location.search).get('pane') || 0);
+const REMOTE = PANE > 0;
+const MAX_PANES = 3;
+let bc: BroadcastChannel | null = null;
+try { bc = new BroadcastChannel('aex-game-sync-v1'); } catch { bc = null; }
+let mainAlive = 0;            // 下單視窗：最後一次收到主視窗訊息的時間
+let remoteSpeed = 0;
 const ZOOMS = [14, 16, 18, 20, 22, 24, 26];
 let zoom = (() => { try { return +(localStorage.getItem('aex-game-zoom') || (innerHeight < 820 ? 16 : innerWidth >= 1800 && innerHeight >= 1000 ? 22 : innerWidth >= 1500 ? 20 : 18)); } catch { return 18; } })();
 function applyZoom() { document.documentElement.style.setProperty('--ui', zoom + 'px'); try { localStorage.setItem('aex-game-zoom', String(zoom)); } catch { /* */ } }
@@ -59,22 +67,27 @@ let speed = 0, lastSpeed = 1;
 let acc = 0, lastT = 0;
 const queue: string[] = [];
 
-function save() { if (S) try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch { /* 存不了就算了 */ } }
+function save() { if (REMOTE) return; if (S) try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch { /* 存不了就算了 */ } }
 function load(): State | null { try { const t = localStorage.getItem(SAVE_KEY); if (!t) return null; const s = JSON.parse(t); return s.version === 1 ? s : null; } catch { return null; } }
 function toast(t: string) { const el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout((toast as any).h); (toast as any).h = setTimeout(() => (el.style.display = 'none'), 1600); }
 
 /* ---------- 時間控制 ---------- */
 function setSpeed(v: number) {
+  if (REMOTE) { send({ k: 'speed', v }); return; }
   speed = v; if (v > 0) lastSpeed = v;
+  broadcast();
   document.querySelectorAll('#speed button').forEach(b => b.classList.toggle('on', (b as HTMLElement).dataset.s === String(v)));
 }
 const MS_PER_TICK = 1250; // 1× 約 30 秒一天
+let lastBeat = 0;
 function loop(t: number) {
   const dt = Math.min(500, t - (lastT || t)); lastT = t;
   if (S && !S.over && speed > 0 && $('modal').hidden) {
     acc += dt * speed;
     let n = 0;
+    let stepped = false;
     while (acc >= MS_PER_TICK && n++ < 8) {
+      stepped = true;
       acc -= MS_PER_TICK;
       const dayBefore = S.day;
       const pause = step(S);
@@ -82,15 +95,17 @@ function loop(t: number) {
       if (S.notes?.length) { drainNotes(); save(); }
       if (pause) { acc = 0; handlePending(); break; }
     }
-    render();
+    if (stepped) { render(); broadcast(); }
   }
+  if (!REMOTE && t - lastBeat > 1000) { lastBeat = t; broadcast(); }
+  if (REMOTE && S) { const dead = Date.now() - mainAlive > 3000; document.body.classList.toggle('mainGone', dead); }
   requestAnimationFrame(loop);
 }
 function nextDay() {
   if (!S || S.over) return;
   const d = S.day;
   while (S.day === d && !S.over) { if (step(S) && S.pending.length && S.day === d) break; }
-  acc = 0; save(); handlePending(); render();
+  acc = 0; save(); drainNotes(); handlePending(); render(); broadcast();
 }
 function handlePending() {
   if (!S) return;
@@ -101,6 +116,7 @@ function handlePending() {
 /* ---------- 畫面 ---------- */
 function render() {
   if (!S) return;
+  if (REMOTE) { const sl = document.getElementById('paneStock') as HTMLSelectElement | null; if (sl && document.activeElement !== sl && sl.value !== String(sel)) sl.value = String(sel); }
   const s = S;
   $('dayLbl').textContent = `第 ${Math.min(DAYS, s.day + 1)} 天`;
   $('timeLbl').textContent = s.over ? '收盤' : hhmm(s.tick);
@@ -274,7 +290,7 @@ function renderTrade() {
     $('px').addEventListener('change', () => { if (priceVal) setPrice(priceVal); renderTrade(); });
     $('bk').addEventListener('click', e => { const r = (e.target as HTMLElement).closest('[data-bp]') as HTMLElement | null; if (!r) return; ordType = 'limit'; setPrice(+r.dataset.bp!); renderTrade(); });
     $('go').onclick = doTrade;
-    $('city').addEventListener('change', e => { setCity(S!, (e.target as HTMLSelectElement).value); save(); toast(`雇員搬到${cityName(S!.city)}，賣方稅 ${Math.round(sellTaxRate(S!) * 100)}%`); renderTrade(); });
+    $('city').addEventListener('change', e => send({ k: 'city', key: (e.target as HTMLSelectElement).value }));
   }
   { const sl = $('city') as HTMLSelectElement; const opts = CITIES.map(c => `<option value="${c.key}">${c.name}（${Math.round(sellTaxOf(s, c.key) * 100)}%）</option>`).join('');
     if (sl.dataset.sig !== opts) { sl.innerHTML = opts; sl.dataset.sig = opts; } if (document.activeElement !== sl) sl.value = s.city || 'limsa';
@@ -333,13 +349,65 @@ function renderTrade() {
   if (badPrice) warns.push(`價格要在跌停 ${fmt(lo)} 到漲停 ${fmt(hi)} 之間。`);
   $('tradeWarn').textContent = warns.join(' ');
 }
-function doTrade() {
-  const r = placeOrder(S!, sel, side, ordType, priceVal, Math.floor(+qtyVal));
-  if (r.ok) { setQty(0); save(); }
-  drainNotes(); if (!r.ok || !r.order || r.order.status === 'open' && r.order.filled === 0) toast(r.msg);
-  render();
+/* ---------- 指令：主視窗直接執行，下單視窗轉給主視窗 ---------- */
+type Cmd = { k: 'order'; sid: number; side: 'buy' | 'sell'; type: 'limit' | 'market'; price: number; qty: number } | { k: 'cancel'; id: number } | { k: 'city'; key: string } | { k: 'speed'; v: number } | { k: 'next' };
+function exec(c: Cmd): string {
+  if (!S) return '';
+  let msg = '';
+  if (c.k === 'order') { const r = placeOrder(S, c.sid, c.side, c.type, c.price, c.qty); msg = (!r.ok || !r.order || (r.order.status === 'open' && r.order.filled === 0)) ? r.msg : ''; }
+  else if (c.k === 'cancel') msg = cancelOrder(S, c.id) ? '已刪單，圈存的現金已退回' : '這筆委託已經成交或結束';
+  else if (c.k === 'city') { setCity(S, c.key); msg = `雇員搬到${cityName(S.city)}，賣方稅 ${Math.round(sellTaxRate(S) * 100)}%`; }
+  else if (c.k === 'speed') { if (!S.over && $('modal').hidden) setSpeed(c.v); }
+  else if (c.k === 'next') { if ($('modal').hidden) nextDay(); }
+  save();
+  const notes = S.notes || []; S.notes = [];
+  if (notes.length) { toast(notes[notes.length - 1]); bc?.postMessage({ type: 'notes', notes }); }
+  render(); broadcast();
+  return msg;
 }
-function drainNotes() { const n = S?.notes; if (n && n.length) { toast(n[n.length - 1] + (n.length > 1 ? `（另有 ${n.length - 1} 筆）` : '')); S!.notes = []; } }
+function send(c: Cmd) {
+  if (!REMOTE) { const m = exec(c); if (m) toast(m); return; }
+  if (!bc || Date.now() - mainAlive > 3000) { toast('找不到主視窗，請先打開主視窗'); return; }
+  bc.postMessage({ type: 'cmd', from: PANE, c });
+}
+let bcastPending = false;
+function broadcast() {
+  if (REMOTE || !bc || !S || bcastPending) return;
+  bcastPending = true;
+  setTimeout(() => { bcastPending = false; bc!.postMessage({ type: 'state', S, speed, paused: !$('modal').hidden }); }, 0);
+}
+if (bc) bc.onmessage = e => {
+  const m = e.data || {};
+  if (!REMOTE) {
+    if (m.type === 'cmd') { const msg = exec(m.c); if (msg) bc!.postMessage({ type: 'reply', to: m.from, msg }); }
+    if (m.type === 'hello') broadcast();
+  } else {
+    if (m.type === 'state') {
+      const first = !S; S = m.S; remoteSpeed = m.speed; mainAlive = Date.now();
+      document.body.classList.toggle('mainPaused', !!m.paused);
+      document.querySelectorAll('#speed button').forEach(b => b.classList.toggle('on', (b as HTMLElement).dataset.s === String(remoteSpeed)));
+      if (first) { const saved = +(localStorage.getItem('aex-pane-sel-' + PANE) || 0); sel = S!.stocks.some(x => x.id === saved) ? saved : S!.stocks[Math.min(PANE, S!.stocks.length - 1)].id; fillPanePicker(); }
+      render();
+    }
+    if (m.type === 'reply' && m.to === PANE) toast(m.msg);
+    if (m.type === 'notes') toast(m.notes[m.notes.length - 1]);
+  }
+};
+function openPane(k: number) {
+  const w = window.open(location.pathname + '?pane=' + k, 'aexpane' + k, 'width=1100,height=860');
+  if (!w) toast('瀏覽器擋住了彈出視窗，請允許這個網站開新視窗');
+}
+function fillPanePicker() {
+  const sl = document.getElementById('paneStock') as HTMLSelectElement | null; if (!sl || !S) return;
+  sl.innerHTML = SECTORS.map(g => `<optgroup label="${g.name}">${S!.stocks.filter(x => x.sector === g.key).map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</optgroup>`).join('');
+  sl.value = String(sel);
+}
+
+function doTrade() {
+  send({ k: 'order', sid: sel, side, type: ordType, price: priceVal, qty: Math.floor(+qtyVal) });
+  setQty(0); render();
+}
+function drainNotes() { if (REMOTE) return; const n = S?.notes; if (n && n.length) { toast(n[n.length - 1] + (n.length > 1 ? `（另有 ${n.length - 1} 筆）` : '')); bc?.postMessage({ type: 'notes', notes: n }); S!.notes = []; } }
 function renderOrders() {
   const s = S!; const today = (s.orders || []).filter(o => o.day === s.day).slice().reverse();
   const open = today.filter(o => o.status === 'open'), done = today.filter(o => o.status !== 'open').slice(0, 6);
@@ -475,7 +543,7 @@ function cont() { S = load(); if (!S) return startNew(); sel = S.stocks[0].id; l
 document.addEventListener('click', e => {
   const el = e.target as HTMLElement;
   const row = el.closest('.row, .hold') as HTMLElement | null;
-  if (row?.dataset.id) { sel = +row.dataset.id; qtyVal = ''; const q = document.getElementById('qty') as HTMLInputElement | null; if (q) q.value = ''; render(); return; }
+  if (row?.dataset.id) { sel = +row.dataset.id; if (REMOTE) { (document.getElementById('paneStock') as HTMLSelectElement).value = String(sel); try { localStorage.setItem('aex-pane-sel-' + PANE, String(sel)); } catch { /* */ } } qtyVal = ''; const q = document.getElementById('qty') as HTMLInputElement | null; if (q) q.value = ''; render(); return; }
   const nw = el.closest('[data-ids]') as HTMLElement | null;
   if (nw && S) { sel = +nw.dataset.ids!.split(',')[0]; render(); return; }
   const go = el.closest('[data-go]') as HTMLElement | null;
@@ -484,7 +552,7 @@ document.addEventListener('click', e => {
   if (el.closest('[data-new]')) { startNew(); return; }
   if (el.closest('[data-continue]')) { cont(); return; }
   const cb = el.closest('[data-cancel]') as HTMLElement | null;
-  if (cb && S) { if (cancelOrder(S, +cb.dataset.cancel!)) { toast('已刪單，圈存的現金已退回'); save(); } render(); return; }
+  if (cb && S) { send({ k: 'cancel', id: +cb.dataset.cancel! }); return; }
   const ln = el.closest('[data-learn]') as HTMLElement | null;
   if (ln && S) {
     if (learn(S, ln.dataset.learn!)) { save(); toast('學會「' + SKILLS.find(k => k.key === ln.dataset.learn)!.name + '」'); }
@@ -493,7 +561,9 @@ document.addEventListener('click', e => {
     render(); return;
   }
   const sb = el.closest('#speed button') as HTMLElement | null;
-  if (sb && S && !S.over) { const v = sb.dataset.s!; if (v === 'next') nextDay(); else setSpeed(+v); return; }
+  if (sb && S && !S.over) { const v = sb.dataset.s!; if (v === 'next') send({ k: 'next' }); else setSpeed(+v); return; }
+  const pb = el.closest('[data-pane]') as HTMLElement | null;
+  if (pb) { openPane(+pb.dataset.pane!); return; }
   const tab = el.closest('[data-sec]') as HTMLElement | null;
   if (tab) { sector = tab.dataset.sec!; renderTabs(); render(); return; }
   const zb = el.closest('[data-z]') as HTMLElement | null;
@@ -504,14 +574,25 @@ document.addEventListener('click', e => {
   if (el.closest('#menuBtn')) { showTitle(); return; }
 });
 document.addEventListener('keydown', e => {
-  if ((e.target as HTMLElement).tagName === 'INPUT' || !S || S.over || !$('modal').hidden) return;
-  if (e.code === 'Space') { e.preventDefault(); setSpeed(speed ? 0 : lastSpeed); }
+  const tg = (e.target as HTMLElement).tagName;
+  if (tg === 'INPUT' || tg === 'SELECT' || !S || S.over || !$('modal').hidden) return;
+  if (e.code === 'Space') { e.preventDefault(); setSpeed((REMOTE ? remoteSpeed : speed) ? 0 : lastSpeed); }
   if (e.key === '1') setSpeed(1); if (e.key === '2') setSpeed(2); if (e.key === '4') setSpeed(4);
-  if (e.key.toLowerCase() === 'n') nextDay();
+  if (e.key.toLowerCase() === 'n') send({ k: 'next' });
 });
 addEventListener('resize', () => S && render());
 
-renderTabs();
-S = load() || newGame(); sel = S.stocks[0].id; render();
-showTitle();
-requestAnimationFrame(loop);
+if (REMOTE) {
+  document.body.classList.add('pane');
+  document.title = `下單視窗 ${PANE}｜艾奧傑亞炒股模擬`;
+  $('paneLbl').textContent = `下單視窗 ${PANE}`;
+  $('paneStock').addEventListener('change', e => { sel = +(e.target as HTMLSelectElement).value; try { localStorage.setItem('aex-pane-sel-' + PANE, String(sel)); } catch { /* */ } setQty(0); render(); });
+  if (!bc) $('paneLbl').textContent = '這個瀏覽器不支援多視窗同步';
+  bc?.postMessage({ type: 'hello' });
+  requestAnimationFrame(loop);
+} else {
+  renderTabs();
+  S = load() || newGame(); sel = S.stocks[0].id; render();
+  showTitle();
+  requestAnimationFrame(loop);
+}

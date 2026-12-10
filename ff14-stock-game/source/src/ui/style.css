@@ -166,3 +166,31 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 input[type=number]{-moz-appearance:textfield}
 
 #city{background:var(--bg);color:var(--txt);border:1px solid var(--line);border-radius:.4rem;padding:.3rem .5rem;font:inherit;font-size:.95rem}
+
+/* 多視窗 */
+.paneOnly{display:none}
+body.pane .paneOnly{display:flex}
+body.pane .mainOnly,body.pane #skillBtn,body.pane #menuBtn,body.pane .brand,body.pane #left,body.pane #right section:nth-child(3){display:none}
+body.pane #app{grid-template-columns:minmax(0,1fr) clamp(14rem,22vw,19rem);grid-template-areas:"top top" "center right" "tick tick"}
+body.pane #right section:nth-child(2){flex:1;overflow:auto}
+.paneHead{align-items:center;gap:.6rem}
+.paneHead b{color:var(--acc)}
+#paneStock{background:var(--bg);color:var(--txt);border:1px solid var(--acc);border-radius:.4rem;padding:.35rem .6rem;font:inherit;font-size:1.05rem;max-width:16rem}
+.panes{display:flex;align-items:center;gap:.25rem}.panes button{padding:.3rem .6rem}
+#paneBanner{position:fixed;left:50%;top:4.2rem;transform:translateX(-50%);z-index:30;pointer-events:none}
+#paneBanner span{display:none;background:#3a1717;border:1px solid var(--up);border-radius:.5rem;padding:.4rem .9rem;font-size:.95rem}
+body.pane.mainGone #paneBanner .gone{display:block}
+body.pane.mainPaused:not(.mainGone) #paneBanner .paused{display:block;background:#2a2312;border-color:var(--acc)}
+@media (max-width:700px){#tradeBox{grid-template-columns:1fr}#tradeBox .book{border-right:0}}
+@media (max-width:1100px){
+  #top{flex-wrap:wrap;white-space:normal;gap:.5rem .9rem}
+  .speed{margin-left:0}
+  .goal{flex:1 1 100%}
+  .panes{display:none}
+  #tradeBox .ticks{display:none}
+}
+@media (max-width:700px){
+  .preview{grid-template-columns:1fr 1fr}
+  .frow{gap:.4rem}.frow label{width:2.4rem}
+  .stepper input{width:5.5rem}
+}
