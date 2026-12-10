@@ -35,9 +35,10 @@ export const BUY_TAX = 0.05;
 export const SECTOR_NAME: Record<string, string> = Object.fromEntries(SECTORS.map(s => [s.key, s.name]));
 
 export const SKILLS = [
-  { key: 'intel', name: '情報網', desc: '事件前 2 天收到傳聞，前 1 天拿到指名商品的內線消息，趕在開盤跳空前進場。' },
+  { key: 'intel', name: '情報網', desc: '事件前 2 天收到傳聞，前 1 天拿到指名商品的內線消息。但約 3 成是假消息，要自己判斷。' },
   { key: 'tax', name: '稅務專家', desc: '賣出稅再減 2%（最低 0%）。買方稅固定 5%，不受影響。' },
   { key: 'whale', name: '大戶手法', desc: '大量買賣時的滑價減半。' },
+  { key: 'verify', name: '消息查證', desc: '內線消息會標示「查證屬實」或「查證為假」。需要先學會情報網，第 14 天以後才能學。' },
 ];
 
 type Regime = 'calm' | 'up' | 'down' | 'wild';
@@ -70,6 +71,7 @@ export interface GameEvent {
 }
 export interface News { day: number; tick: number; kind: 'event' | 'rumor' | 'system' | 'trade' | 'troll'; text: string; ids?: number[] }
 export interface Trade { day: number; tick: number; id: number; side: 'buy' | 'sell'; qty: number; price: number; total: number; pnl?: number; ix?: number; ref?: number }
+export interface Tip { id: number; eday: number; type: string; title: string; targets: number[]; rumor: string; real: boolean }
 export interface Alert { id: number; sid: number; dir: 'up' | 'down'; price: number; done: boolean }
 export interface Book { k: number; a0: number; b0: number; d: number; ta: number[]; tb: number[] }
 export interface Tape { day: number; tick: number; id: number; price: number; qty: number; troll?: boolean }
@@ -86,6 +88,7 @@ export interface State {
   announcedDay?: number;  // 已經公告過事件的日子（公告當下先暫停，價格還沒動）
   orders?: Order[]; nextOrderId?: number; books?: Record<number, Book>;
   alerts?: Alert[]; nextAlertId?: number;
+  tips?: Tip[];   // 情報網的消息（約 3 成是假的）
   idxIntra?: number[]; idxHist?: number[];   // 大盤指數：今天每小段、每天收盤
   city?: string; cityTax?: Record<string, number>;   // 雇員所在城市、今天各城市的賣方稅
   notes?: string[];     // 成交回報等小通知，畫面讀完清掉（不會暫停遊戲）
@@ -191,6 +194,24 @@ function scheduleEvents(s: State) {
     if (place(type, type === 'troll' ? 3 : 5, type === 'troll' ? 28 : 25)) count[type] = (count[type] || 0) + 1;
   }
   s.events.sort((a, b) => a.day - b.day);
+  // 情報網的消息：每個真事件一則，另外混入約 3 成假消息（假消息不會發生，前一天也不會有價格異動）
+  s.tips = s.events.filter(e => e.type !== 'troll').map(e => ({ id: e.id, eday: e.day, type: e.type, title: e.title, targets: e.targets, rumor: e.rumor, real: true }));
+  const nFake = Math.round(s.tips.length * 0.43);
+  const evDays = new Set(s.events.map(e => e.day));
+  for (let k = 0, tries = 0; k < nFake && tries < 60; tries++) {
+    const day = 4 + Math.floor(nextRand(s) * 22);
+    if (evDays.has(day) || s.tips.some(tp => tp.eday === day)) continue;
+    const ev = makeEvent(s, 900 + k, pickOne(s, ['recipe', 'primal', 'festival', 'moogle', 'undercut']), day);
+    if (!ev) continue;
+    s.tips.push({ id: 900 + k, eday: day, type: ev.type, title: ev.title, targets: ev.targets, rumor: ev.rumor, real: false }); k++;
+  }
+  s.tips.sort((a, b) => a.eday - b.eday);
+}
+export function canLearn(s: State, key: string): { ok: boolean; why?: string } {
+  if (s.skills.includes(key)) return { ok: false, why: '已學會' };
+  if (key === 'verify') { if (!s.skills.includes('intel')) return { ok: false, why: '需要先學會情報網' }; if (s.day < 14) return { ok: false, why: `第 14 天以後才能學（還有 ${14 - s.day} 天）` }; }
+  if (s.skillPoints <= 0) return { ok: false, why: '沒有技能點' };
+  return { ok: true };
 }
 function makeEvent(s: State, id: number, type: string, day: number, free: (id: number) => boolean = () => true): GameEvent | null {
   const inSec = (sec: string[]) => s.stocks.filter(x => sec.includes(x.sector) && free(x.id));
@@ -269,15 +290,19 @@ export function step(s: State): boolean {
   // 一天開始：先公告事件與傳聞（這一步不推進時間，讓玩家在價格反應前看到新聞）
   if (tk === 0 && s.announcedDay !== d) {
     s.announcedDay = d;
-    for (const ev of s.events) {
-      if (s.skills.includes('intel') && ev.type !== 'troll') {
-        if (ev.day === d + 2) { s.news.push({ day: d, tick: 0, kind: 'rumor', text: `【傳聞】${ev.rumor}（大約兩天後）` }); s.pending.push('rumor'); pause = true; }
-        if (ev.day === d + 1) {
-          const nm = ev.targets.length > 4 ? ev.targets.map(i => SECTOR_NAME[byId(s, i).sector]).filter((v, i, a) => a.indexOf(v) === i).join('、') : ev.targets.map(i => `「${byId(s, i).name}」`).join('、');
-          s.news.push({ day: d, tick: 0, kind: 'rumor', text: `【內線消息】明天會有「${ev.title}」，影響：${nm}。公布後開盤就會跳空，現在進場還來得及。`, ids: ev.targets });
-          s.pending.push('rumor'); pause = true;
-        }
+    if (s.skills.includes('intel')) for (const tp of s.tips || []) {
+      if (tp.eday === d + 2) { s.news.push({ day: d, tick: 0, kind: 'rumor', text: `【傳聞】${tp.rumor}（大約兩天後）` }); s.pending.push('rumor'); pause = true; }
+      if (tp.eday === d + 1) {
+        const nm = tp.targets.length > 4 ? tp.targets.map(i => SECTOR_NAME[byId(s, i).sector]).filter((v, i, a) => a.indexOf(v) === i).join('、') : tp.targets.map(i => `「${byId(s, i).name}」`).join('、');
+        const tag = s.skills.includes('verify') ? (tp.real ? '【查證屬實】' : '【查證為假】') : '';
+        s.news.push({ day: d, tick: 0, kind: 'rumor', text: `【內線消息】${tag}明天會有「${tp.title}」，影響：${nm}。${tag ? (tp.real ? '查證過了，消息是真的。' : '查證過了，這是假消息，別上當。') : '消息不一定是真的：真的消息前一天常會先有價格和成交量的異動。'}`, ids: tp.targets });
+        s.pending.push('rumor'); pause = true;
       }
+      if (tp.eday === d && !tp.real && s.news.some(n => n.kind === 'rumor' && n.day === d - 1 && n.text.includes(tp.title))) {
+        s.news.push({ day: d, tick: 0, kind: 'rumor', text: `【傳聞落空】昨天說的「${tp.title}」沒有發生，那是假消息。`, ids: tp.targets });
+      }
+    }
+    for (const ev of s.events) {
       if (ev.day === d) {
         s.news.push({ day: d, tick: 0, kind: ev.type === 'troll' ? 'troll' : 'event', text: `【${ev.title}】${ev.text}`, ids: ev.targets });
         s.pending.push('event:' + ev.id); pause = true;
@@ -624,7 +649,7 @@ export function cancelOrder(s: State, id: number) {
 }
 
 export function learn(s: State, key: string) {
-  if (s.skillPoints <= 0 || s.skills.includes(key)) return false;
+  if (!canLearn(s, key).ok) return false;
   s.skills.push(key); s.skillPoints--; return true;
 }
 
@@ -657,6 +682,7 @@ export function finalReport(s: State) {
   if (s.events.some(e => e.type === 'troll' && e.day < s.day)) lessons.push('troll');
   if (s.stocks.some(x => x.hist.slice(-s.day).some(c => c.c >= c.o * 1.0999 || c.c <= c.o * 0.9001))) lessons.push('limit');
   if (mdd > 0.15) lessons.push('drawdown');
+  if ((s.tips || []).some(tp => !tp.real && tp.eday < s.day) && s.skills.includes('intel')) lessons.unshift('fake');
   lessons.push('ref');
   // 交易檢討：每筆成交貼上標籤
   const evs = s.events;

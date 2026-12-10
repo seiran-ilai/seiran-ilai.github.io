@@ -1,6 +1,6 @@
 import './style.css';
 import {
-  newGame, step, trade, quote, maxBuy, assets, learn, finalReport, fmt, stockOf, nextCheck,
+  newGame, step, canLearn, trade, quote, maxBuy, assets, learn, finalReport, fmt, stockOf, nextCheck,
   marketIndex, marketIndexRef, State, Stock, placeOrder, cancelOrder, modifyOrder, addAlert, removeAlert, bookView, walkBook, maxMarketBuy, tickSize, limitRange, bestAsk, bestBid, sellable, maxBuyAt, openOrders, lockedQty, SECTORS, SECTOR_NAME, SKILLS, TICKS, DAYS, CHECKS, LIMIT, START_CASH, TYCOON, taxRate, sellTaxRate, sellTaxOf, setCity, cityName, CITIES,
 } from '../engine/engine';
 
@@ -571,7 +571,7 @@ function showNext() {
   } else if (k === 'rumor') {
     const rs = S.news.filter(n => n.kind === 'rumor' && n.day === S!.day);
     while (queue[0] === 'rumor') queue.shift();
-    modal(`<h2>🕵 情報網傳來消息</h2>${rs.map(r => `<p>${esc(r.text)}</p>`).join('')}<p class="mut" style="font-size:13px">傳聞不一定會指名是哪一檔，要自己判斷。明天開盤就會揭曉。</p><div class="btns"><button class="primary" data-close>知道了</button></div>`);
+    modal(`<h2>🕵 情報網傳來消息</h2>${rs.map(r => `<p>${esc(r.text)}</p>`).join('')}<p class="mut" style="font-size:13px">${S.skills.includes('verify') ? '你學了消息查證，內線消息會直接標示真假。' : '內線消息大約 3 成是假的。真的消息前一天，相關商品常會先小漲（或小跌）、成交量變大，可以先看盤再決定。第 14 天以後可以學「消息查證」。'}</p><div class="btns"><button class="primary" data-close>知道了</button></div>`);
   } else if (k.startsWith('alert:')) {
     const n = [...S.news].reverse().find(z => z.text.startsWith('【到價提醒】'));
     modal(`<h2>🔔 到價提醒</h2><p>${esc(n?.text || '')}</p>${n?.ids ? `<div class="chips"><span class="chip" data-go="${n.ids[0]}">看這檔</span></div>` : ''}<div class="btns"><button class="primary" data-close>知道了</button></div>`);
@@ -587,8 +587,8 @@ function showNext() {
 function skillHtml() {
   const s = S!;
   return `<h3 style="margin:14px 0 4px">技能 <small class="mut">剩 ${s.skillPoints} 點</small></h3><div class="skills">${SKILLS.map(k => {
-    const has = s.skills.includes(k.key);
-    return `<div class="skill"><div><b>${k.name}</b><br><small>${k.desc}</small></div>${has ? '<span class="mut">已學會</span>' : `<button data-learn="${k.key}" ${s.skillPoints > 0 ? '' : 'disabled'}>學習</button>`}</div>`;
+    const has = s.skills.includes(k.key); const cl = canLearn(s, k.key);
+    return `<div class="skill"><div><b>${k.name}</b><br><small>${k.desc}</small></div>${has ? '<span class="mut">已學會</span>' : `<div style="text-align:right"><button data-learn="${k.key}" ${cl.ok ? '' : 'disabled'}>學習</button>${!cl.ok && cl.why !== '沒有技能點' ? `<br><small class="mut">${cl.why}</small>` : ''}</div>`}</div>`;
   }).join('')}</div>`;
 }
 
@@ -597,6 +597,7 @@ const LESSONS: Record<string, string> = {
   slip: '<b>滑價</b>：你有一筆交易一次買賣太多，價格被你自己推動。冷門商品要分批進出。',
   troll: '<b>亂掛價</b>：跑馬燈上的天價不一定是真的。要看成交量和之後的價格。',
   limit: '<b>漲跌停</b>：大消息出來時，價格會連續碰到 ±10% 的限制，一天漲不完就分好幾天漲。',
+  fake: '<b>假消息</b>：內線消息不一定是真的。真的消息前一天，價格和成交量常會先有異動；完全沒動靜的要小心。學了「消息查證」就能直接分辨。',
   drawdown: '<b>回檔</b>：你的資產曾經從高點回落超過 15%。把錢全部押在一檔上，波動就會很大。',
 };
 function showEnd() {

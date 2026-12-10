@@ -8,7 +8,7 @@ function runDay(s: State, f: Strat) { const d = s.day; setCity(s, CITIES.reduce(
 function play(seed: number, f: Strat, skills: string[] = []) {
   const s = newGame(seed);
   let guard = 0;
-  while (!s.over && guard++ < 1000) { while (s.skillPoints > 0 && skills.length) { const k = skills.find(k => !s.skills.includes(k)); if (!k) break; learn(s, k); } runDay(s, f); }
+  while (!s.over && guard++ < 1000) { for (const k of skills) if (s.skillPoints > 0 && !s.skills.includes(k)) learn(s, k); runDay(s, f); }
   return s;
 }
 const sellAll = (s: State, id: number) => { const h = s.holdings[id]; if (h) trade(s, id, 'sell', h.qty); };
@@ -31,16 +31,24 @@ const S: Record<string, Strat> = {
     for (const e of s.events) if (POS.includes(e.type) && s.day >= e.day + 2) for (const id of e.targets) sellAll(s, id);
     for (const e of today) { if (e.type === 'moogle' || e.type === 'undercut') for (const id of e.targets) sellAll(s, id);
       if (POS.includes(e.type)) for (const id of e.targets.slice(0, 3)) { const q = Math.floor(maxBuy(s, id) / 2); if (q > 0) trade(s, id, 'buy', q); } } },
-  // 提前一天知道（情報網）
-  intel: s => { const tmr = s.events.filter(e => e.day === s.day + 1);
-    for (const e of s.events) if (POS.includes(e.type) && s.day >= e.day + 2) for (const id of e.targets) sellAll(s, id);
-    for (const e of tmr) { if (e.type === 'moogle' || e.type === 'undercut') for (const id of e.targets) sellAll(s, id);
-      if (POS.includes(e.type)) for (const id of e.targets.slice(0, 3)) { const q = Math.floor(maxBuy(s, id) / 2); if (q > 0) trade(s, id, 'buy', q); } } },
+  // 情報網：照內線消息前一天進場（消息約 3 成是假的；學了查證就只信真的）
+  intel: s => {
+    for (const tp of s.tips || []) {
+      const happened = s.events.some(e => e.day === tp.eday && e.type === tp.type);
+      if (POS.includes(tp.type) && (s.day === tp.eday + 2 || (s.day === tp.eday && !happened))) for (const id of tp.targets) sellAll(s, id);
+    }
+    if (!s.skills.includes('intel')) return;
+    for (const tp of (s.tips || []).filter(tp => tp.eday === s.day + 1)) {
+      if (s.skills.includes('verify') && !tp.real) continue;
+      if (tp.type === 'moogle' || tp.type === 'undercut') for (const id of tp.targets) sellAll(s, id);
+      if (POS.includes(tp.type)) for (const id of tp.targets.slice(0, 3)) { const q = Math.floor(maxBuy(s, id) / 2); if (q > 0) trade(s, id, 'buy', q); }
+    }
+  },
 };
 const N = +(process.argv[2] || 300);
-for (const [k, f] of Object.entries(S)) {
+for (const [k, f] of [...Object.entries(S), ['verify', S.intel] as [string, Strat]]) {
   let pass = 0, tyc = 0; const fin: number[] = []; const fail: Record<number, number> = {};
-  for (let i = 0; i < N; i++) { const s = play(1000 + i, f, k === 'intel' ? ['intel', 'tax', 'whale'] : ['tax', 'whale']); const a = assets(s); fin.push(a);
+  for (let i = 0; i < N; i++) { const s = play(1000 + i, k === 'verify' ? S.intel : f, k === 'intel' ? ['intel', 'tax', 'whale'] : k === 'verify' ? ['intel', 'tax', 'verify', 'whale'] : ['tax', 'whale']); const a = assets(s); fin.push(a);
     if (s.ending?.key !== 'bankrupt') pass++; else fail[s.ending.failedDay!] = (fail[s.ending.failedDay!] || 0) + 1; if (s.ending?.key === 'tycoon') tyc++; }
   fin.sort((a, b) => a - b);
   console.log(k.padEnd(9), '過關', (pass / N * 100).toFixed(0) + '%', '大富豪', (tyc / N * 100).toFixed(0) + '%', '資產中位', Math.round(fin[N >> 1]).toLocaleString(), '失敗日', JSON.stringify(fail));
