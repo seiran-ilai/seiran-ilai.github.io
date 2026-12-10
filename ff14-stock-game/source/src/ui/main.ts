@@ -1,0 +1,465 @@
+import './style.css';
+import {
+  newGame, step, trade, quote, maxBuy, assets, learn, finalReport, fmt, stockOf, nextCheck,
+  marketIndex, marketIndexRef, State, Stock, SECTORS, SECTOR_NAME, SKILLS, TICKS, DAYS, CHECKS, LIMIT, START_CASH, TYCOON, taxRate,
+} from '../engine/engine';
+
+const SAVE_KEY = 'aex-game-v01';
+const ZOOMS = [14, 16, 18, 20, 22, 24, 26];
+let zoom = (() => { try { return +(localStorage.getItem('aex-game-zoom') || (innerHeight < 820 ? 16 : innerWidth >= 1800 && innerHeight >= 1000 ? 22 : innerWidth >= 1500 ? 20 : 18)); } catch { return 18; } })();
+function applyZoom() { document.documentElement.style.setProperty('--ui', zoom + 'px'); try { localStorage.setItem('aex-game-zoom', String(zoom)); } catch { /* */ } }
+applyZoom();
+const rem = (k: number) => Math.round(zoom * k);
+const $ = (id: string) => document.getElementById(id)!;
+const esc = (t: string) => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+
+/* ---------- 名詞小卡 ---------- */
+const GLOSSARY: Record<string, [string, string]> = {
+  ref: ['參考價', '昨天的收盤價。今天的漲跌、漲跌停都是跟它比。'],
+  limit: ['漲跌停', '一天最多只能漲或跌 10%（以參考價計算）。碰到上限叫「漲停」，碰到下限叫「跌停」。大事件常常會連續好幾天漲停或跌停。'],
+  kline: ['K 線', '一根代表一天。紅色＝收盤比開盤高（漲），綠色＝收盤比開盤低（跌）。上下的細線是當天最高價和最低價。'],
+  volume: ['成交量', '這段時間總共賣出幾個。量大代表很多人在買賣，你大量進出也比較不會推動價格。'],
+  slip: ['滑價', '一次買太多，會把市場板上便宜的貨買光，只好越買越貴。冷門商品（成交量小）滑價特別嚴重。'],
+  tax: ['市場稅', '在市場板買東西要多付 5% 稅（學會「稅務專家」降到 3%）。賣出不收稅。所以買了馬上賣一定虧。'],
+  arch: ['股性', '每檔商品有自己的「個性」：熱門權值股成交量大、穩定定存股波動小、殺價戰股常被削價、高波動投機股忽漲忽跌、難賣好賺股成交量小但單價高。'],
+};
+const term = (k: string, label?: string) => `<span class="term" data-term="${k}">${label || GLOSSARY[k][0]}</span>`;
+document.addEventListener('mouseover', e => {
+  const t = (e.target as HTMLElement).closest('[data-term]') as HTMLElement | null;
+  const tip = $('tip');
+  if (!t) { tip.style.display = 'none'; return; }
+  const g = GLOSSARY[t.dataset.term!]; if (!g) return;
+  tip.innerHTML = `<b>${g[0]}</b><br>${g[1]}`; tip.style.display = 'block';
+  const r = t.getBoundingClientRect();
+  tip.style.left = Math.min(innerWidth - 300, r.left) + 'px';
+  tip.style.top = (r.bottom + 6 + 120 > innerHeight ? r.top - tip.offsetHeight - 6 : r.bottom + 6) + 'px';
+});
+
+const ARCH_NAME: Record<string, string> = { blue: '熱門權值股', stable: '穩定定存股', undercut: '殺價戰股', volatile: '高波動投機股', illiquid: '難賣好賺股', crash: '崩盤股', normal: '一般股' };
+const iconUrl = (icon: number) => `https://xivapi.com/i/${String(Math.floor(icon / 1000) * 1000).padStart(6, '0')}/${String(icon).padStart(6, '0')}.png`;
+const img = (x: Stock, cls = '') => `<img class="${cls}" src="${iconUrl(x.icon)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`;
+const chg = (p: number, ref: number) => (p / ref - 1) * 100;
+const cls = (v: number) => (v > 0.0001 ? 'up' : v < -0.0001 ? 'down' : '');
+const sign = (v: number, d = 2) => (v > 0 ? '+' : '') + v.toFixed(d) + '%';
+const hhmm = (t: number) => String(t).padStart(2, '0') + ':00';
+
+/* ---------- 狀態 ---------- */
+let S: State | null = null;
+let sel = 0;
+let sector = 'all';
+let chartMode: 'intra' | 'day' = 'intra';
+let side: 'buy' | 'sell' = 'buy';
+let speed = 0, lastSpeed = 1;
+let acc = 0, lastT = 0;
+const queue: string[] = [];
+
+function save() { if (S) try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch { /* 存不了就算了 */ } }
+function load(): State | null { try { const t = localStorage.getItem(SAVE_KEY); if (!t) return null; const s = JSON.parse(t); return s.version === 1 ? s : null; } catch { return null; } }
+function toast(t: string) { const el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout((toast as any).h); (toast as any).h = setTimeout(() => (el.style.display = 'none'), 1600); }
+
+/* ---------- 時間控制 ---------- */
+function setSpeed(v: number) {
+  speed = v; if (v > 0) lastSpeed = v;
+  document.querySelectorAll('#speed button').forEach(b => b.classList.toggle('on', (b as HTMLElement).dataset.s === String(v)));
+}
+const MS_PER_TICK = 1250; // 1× 約 30 秒一天
+function loop(t: number) {
+  const dt = Math.min(500, t - (lastT || t)); lastT = t;
+  if (S && !S.over && speed > 0 && $('modal').hidden) {
+    acc += dt * speed;
+    let n = 0;
+    while (acc >= MS_PER_TICK && n++ < 8) {
+      acc -= MS_PER_TICK;
+      const dayBefore = S.day;
+      const pause = step(S);
+      if (S.day !== dayBefore) save();
+      if (pause) { acc = 0; handlePending(); break; }
+    }
+    render();
+  }
+  requestAnimationFrame(loop);
+}
+function nextDay() {
+  if (!S || S.over) return;
+  const d = S.day;
+  while (S.day === d && !S.over) { if (step(S) && S.pending.length && S.day === d) break; }
+  acc = 0; save(); handlePending(); render();
+}
+function handlePending() {
+  if (!S) return;
+  queue.push(...S.pending); S.pending = [];
+  if (queue.length) { setSpeed(0); showNext(); }
+}
+
+/* ---------- 畫面 ---------- */
+function render() {
+  if (!S) return;
+  const s = S;
+  $('dayLbl').textContent = `第 ${Math.min(DAYS, s.day + 1)} 天`;
+  $('timeLbl').textContent = s.over ? '收盤' : hhmm(s.tick);
+  const mi = marketIndex(s), mr = marketIndexRef(s);
+  $('idx').textContent = fmt(mi, 2); $('idx').className = 'num ' + cls(mi - mr);
+  $('idxChg').textContent = sign(chg(mi, mr)); $('idxChg').className = cls(mi - mr);
+  const a = assets(s);
+  $('assets').textContent = fmt(a); $('assets').className = 'num ' + cls(a - START_CASH);
+  $('cash').textContent = fmt(s.cash);
+  const nc = nextCheck(s);
+  if (nc) {
+    const left = nc.day - s.day;
+    $('goalTxt').innerHTML = `第 ${nc.day} 天收盤要有 <b>${fmt(nc.target)}</b>（還剩 ${left} 天）`;
+    const pct = Math.min(100, a / nc.target * 100);
+    $('goalBar').style.width = pct + '%'; $('goalBar').classList.toggle('bad', a < nc.target);
+  } else { $('goalTxt').textContent = '已完成所有結算'; $('goalBar').style.width = '100%'; }
+  $('sp').textContent = s.skillPoints > 0 ? `（${s.skillPoints} 點可用）` : '';
+  renderList(); renderHead(); renderChart(); renderTrade(); renderHoldings(); renderNews(); renderTape();
+}
+
+function renderTabs() {
+  $('secTabs').innerHTML = [`<button data-sec="all">全部</button>`, `<button data-sec="own">持股</button>`, ...SECTORS.map(x => `<button data-sec="${x.key}">${x.name}</button>`)].join('');
+  $('secTabs').querySelectorAll('button').forEach(b => b.classList.toggle('on', (b as HTMLElement).dataset.sec === sector));
+}
+let listSig = '';
+function renderList() {
+  const s = S!;
+  let arr = s.stocks;
+  if (sector === 'own') arr = arr.filter(x => s.holdings[x.id]);
+  else if (sector !== 'all') arr = arr.filter(x => x.sector === sector);
+  const sig = sector + '|' + arr.map(x => x.id).join(',');
+  if (sig !== listSig) {
+    listSig = sig;
+    $('list').innerHTML = arr.length ? arr.map(x => `<div class="row" data-id="${x.id}">${img(x)}<div style="min-width:0"><div class="nm">${esc(x.name)}</div><div class="sub">${SECTOR_NAME[x.sector]}<span class="own"></span></div></div><div class="px num"><b></b><span></span></div></div>`).join('') : `<div class="empty" style="padding:12px">還沒有持股</div>`;
+  }
+  $('list').querySelectorAll<HTMLElement>('.row').forEach(r => {
+    const x = stockOf(s, +r.dataset.id!); const c = chg(x.p, x.ref);
+    r.classList.toggle('sel', x.id === sel);
+    const b = r.querySelector('.px b')!, sp = r.querySelector('.px span')!;
+    b.textContent = fmt(x.p); b.className = cls(c);
+    const lim = x.p >= x.ref * (1 + LIMIT) * 0.9999 ? ' 漲停' : x.p <= x.ref * (1 - LIMIT) * 1.0001 ? ' 跌停' : '';
+    sp.textContent = sign(c) + lim; sp.className = cls(c);
+    r.querySelector('.own')!.textContent = s.holdings[x.id] ? ` · 持有 ${fmt(s.holdings[x.id].qty)}` : '';
+  });
+}
+
+function renderHead() {
+  const s = S!, x = stockOf(s, sel), c = chg(x.p, x.ref);
+  const lim = x.p >= x.ref * (1 + LIMIT) * 0.9999 ? '<span class="tag up">漲停</span>' : x.p <= x.ref * (1 - LIMIT) * 1.0001 ? '<span class="tag down">跌停</span>' : '';
+  $('stockHead').innerHTML = `${img(x)}<div><h2>${esc(x.name)}<span class="tag">${SECTOR_NAME[x.sector]}</span><span class="tag">${term('arch', ARCH_NAME[x.arch])}</span></h2>
+    <div class="mut" style="font-size:12px">平均每天成交 ${fmt(x.vel)} 個 · 遊戲內約 ${fmt(x.anchor)} 金幣</div></div>
+    <div><div class="bigpx num ${cls(c)}">${fmt(x.p)}</div><div class="${cls(c)}">${sign(c)} ${lim}</div></div>
+    <div class="ohlc num"><span>開盤</span><b>${fmt(x.today.o)}</b><span>${term('ref')}</span><b>${fmt(x.ref)}</b>
+      <span>最高</span><b class="up">${fmt(x.today.h)}</b><span>${term('limit', '漲停價')}</span><b class="up">${fmt(x.ref * (1 + LIMIT))}</b>
+      <span>最低</span><b class="down">${fmt(x.today.l)}</b><span>${term('limit', '跌停價')}</span><b class="down">${fmt(x.ref * (1 - LIMIT))}</b>
+      <span>${term('volume', '今日量')}</span><b>${fmt(x.today.v)}</b><span>持有</span><b>${fmt(s.holdings[x.id]?.qty || 0)}</b></div>`;
+}
+
+/* ---------- 圖表 ---------- */
+function setupCanvas(cv: HTMLCanvasElement) {
+  const dpr = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== w * dpr || cv.height !== h * dpr) { cv.width = w * dpr; cv.height = h * dpr; }
+  const g = cv.getContext('2d')!; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  return { g, w, h };
+}
+const css = (v: string) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function renderChart() {
+  const x = stockOf(S!, sel);
+  const cv = $('chart') as HTMLCanvasElement; const { g, w, h } = setupCanvas(cv);
+  const UP = css('--up'), DN = css('--down'), MUT = '#5d6b7c', GRID = '#222c38';
+  const L = 10, R = rem(5.4), T = rem(1), B = rem(1.6);
+  g.font = `${rem(0.8)}px system-ui`; g.textBaseline = 'middle';
+  if (chartMode === 'intra') {
+    $('chartHint').innerHTML = `一格＝1 小時，虛線是${term('ref')}，上下紅綠線是${term('limit')}`;
+    const lo = x.ref * (1 - LIMIT), hi = x.ref * (1 + LIMIT);
+    const pts = x.intraday;
+    const mn = Math.min(lo, ...pts), mx = Math.max(hi, ...pts);
+    const Y = (p: number) => T + (1 - (p - mn) / (mx - mn)) * (h - T - B);
+    const X = (i: number) => L + i / TICKS * (w - L - R);
+    g.strokeStyle = GRID; g.lineWidth = 1;
+    for (let i = 0; i <= TICKS; i += 6) { g.beginPath(); g.moveTo(X(i), T); g.lineTo(X(i), h - B); g.stroke(); g.fillStyle = MUT; g.textAlign = 'center'; g.fillText(hhmm(i % 24), X(i), h - 10); }
+    const hl = (p: number, c: string, dash: number[], lbl: string) => { g.strokeStyle = c; g.setLineDash(dash); g.beginPath(); g.moveTo(L, Y(p)); g.lineTo(w - R, Y(p)); g.stroke(); g.setLineDash([]); g.fillStyle = c; g.textAlign = 'left'; g.fillText(lbl + ' ' + fmt(p), w - R + 4, Y(p)); };
+    hl(hi, UP, [2, 3], '漲停'); hl(lo, DN, [2, 3], '跌停'); hl(x.ref, '#8b98a8', [5, 4], '參考');
+    const last = pts[pts.length - 1], col = last >= x.ref ? UP : DN;
+    const grad = g.createLinearGradient(0, T, 0, h - B); grad.addColorStop(0, col + '55'); grad.addColorStop(1, col + '00');
+    g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(X(i), Y(p)) : g.moveTo(X(i), Y(p))));
+    g.lineTo(X(pts.length - 1), h - B); g.lineTo(X(0), h - B); g.closePath(); g.fillStyle = grad; g.fill();
+    g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(X(i), Y(p)) : g.moveTo(X(i), Y(p)))); g.strokeStyle = col; g.lineWidth = 2; g.stroke();
+    g.fillStyle = col; g.beginPath(); g.arc(X(pts.length - 1), Y(last), 3.5, 0, 7); g.fill();
+    if (x.today.troll) { g.fillStyle = '#ff9f43'; g.textAlign = 'center'; g.fillText(`▲ 亂掛價成交 ${fmt(x.today.troll)}（10 倍，不是真的漲）`, (L + w - R) / 2, T + 6); }
+  } else {
+    $('chartHint').innerHTML = `每根是一天的${term('kline')}，下方柱子是${term('volume')}`;
+    const cs = [...x.hist.slice(-40), x.today];
+    const volH = rem(4.2);
+    const mn = Math.min(...cs.map(c => c.l)), mx = Math.max(...cs.map(c => c.h));
+    const pad = (mx - mn) * 0.06 || mx * 0.05;
+    const Y = (p: number) => T + (1 - (p - (mn - pad)) / (mx - mn + 2 * pad)) * (h - T - B - volH - 8);
+    const cw = (w - L - R) / cs.length;
+    const X = (i: number) => L + (i + 0.5) * cw;
+    const vmax = Math.max(1, ...cs.map(c => c.v));
+    g.strokeStyle = GRID;
+    for (let k = 0; k <= 4; k++) { const p = mn - pad + (mx - mn + 2 * pad) * k / 4; g.beginPath(); g.moveTo(L, Y(p)); g.lineTo(w - R, Y(p)); g.stroke(); g.fillStyle = MUT; g.textAlign = 'left'; g.fillText(fmt(p), w - R + 4, Y(p)); }
+    // 均線（5 日）
+    g.strokeStyle = '#e8b85c'; g.lineWidth = 1.2; g.beginPath();
+    cs.forEach((c, i) => { if (i < 4) return; const m = cs.slice(i - 4, i + 1).reduce((a, b) => a + b.c, 0) / 5; i === 4 ? g.moveTo(X(i), Y(m)) : g.lineTo(X(i), Y(m)); }); g.stroke();
+    cs.forEach((c, i) => {
+      const col = c.c >= c.o ? UP : DN; g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(X(i), Y(c.h)); g.lineTo(X(i), Y(c.l)); g.stroke();
+      const bw = Math.max(2, cw * 0.65), y1 = Y(Math.max(c.o, c.c)), y2 = Y(Math.min(c.o, c.c));
+      g.fillRect(X(i) - bw / 2, y1, bw, Math.max(1, y2 - y1));
+      const vh = c.v / vmax * volH; g.globalAlpha = 0.6; g.fillRect(X(i) - bw / 2, h - B - vh, bw, vh); g.globalAlpha = 1;
+      if (c.troll) { g.fillStyle = '#ff9f43'; g.textAlign = 'center'; g.fillText('▲', X(i), T + 4); }
+    });
+    const d0 = S!.day - cs.length + 1;
+    g.fillStyle = MUT; g.textAlign = 'center';
+    for (let i = cs.length - 1; i >= 0; i -= 7) g.fillText(d0 + i >= 0 ? `第${d0 + i + 1}天` : `開局前`, X(i), h - 8);
+    g.fillStyle = '#e8b85c'; g.textAlign = 'left'; g.fillText('— 5 日均線', L + 4, T + 4);
+  }
+}
+
+/* ---------- 下單（仿券商下單匣：五檔＋下單＋分時明細） ---------- */
+let qtyVal = '';
+function tickSize(p: number) { const m = Math.pow(10, Math.floor(Math.log10(Math.max(1, p))) - 2); return Math.max(1, Math.round(m)); }
+function hrand(a: number, b: number, c: number) { let h = (a * 374761393 + b * 668265263 + c * 2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+function book(x: Stock) {
+  const s = S!, step = tickSize(x.p), base = Math.max(1, x.vel * 0.06);
+  const ask: [number, number][] = [], bid: [number, number][] = [];
+  const a0 = Math.ceil(x.p / step) * step;
+  for (let i = 0; i < 5; i++) {
+    ask.push([a0 + i * step, Math.max(1, Math.round(base * (0.4 + hrand(x.id, s.day * 24 + s.tick, i) * 1.4) * (1 + i * 0.3)))]);
+    bid.push([Math.max(1, a0 - (i + 1) * step), Math.max(1, Math.round(base * (0.4 + hrand(x.id, s.day * 24 + s.tick, i + 9) * 1.4) * (1 + i * 0.3)))]);
+  }
+  return { ask, bid };
+}
+function stepQty(m: number) { return m >= 5000 ? 100 : m >= 500 ? 10 : 1; }
+function renderTrade() {
+  const s = S!, x = stockOf(s, sel), h = s.holdings[sel];
+  const box = $('tradeBox');
+  if (!box.dataset.ready) {
+    box.dataset.ready = '1';
+    box.innerHTML = `<div class="book"><div class="bt">五檔報價 <small>${term('ref', '參考')}</small></div><div id="bk"></div></div>
+      <div class="form">
+        <div class="ftabs"><button class="buy" data-side="buy">買進</button><button class="sell" data-side="sell">賣出</button></div>
+        <div class="frow"><label>委託</label><div class="seg"><span class="on">現股</span><span class="off" title="v0.2 開放">融資</span><span class="off" title="v0.2 開放">融券</span></div></div>
+        <div class="frow"><label>價格</label><div class="seg"><span class="on">市價</span><span class="off" title="v0.2 開放">限價</span></div><span class="mut sm">照市場板目前最便宜的貨買</span></div>
+        <div class="frow"><label>數量</label><div class="stepper"><button data-step="-1">−</button><input id="qty" type="number" min="1" step="1" inputmode="numeric" placeholder="0"><button data-step="1">＋</button></div><span id="qtyMax" class="mut sm"></span></div>
+        <div class="frow"><label></label><div class="quick"><button data-q="0.25">1/4</button><button data-q="0.5">1/2</button><button data-q="1">全部</button></div></div>
+        <div class="preview" id="pv"></div>
+        <button class="go" id="go"></button><div id="tradeWarn" class="warn"></div>
+      </div>
+      <div class="ticks"><div class="bt">分時明細</div><div class="th"><span>時間</span><span>成交價</span><span>漲跌</span><span>量</span></div><div id="tk"></div></div>`;
+    box.querySelectorAll<HTMLElement>('[data-side]').forEach(b => (b.onclick = () => { side = b.dataset.side as any; qtyVal = ''; ($('qty') as HTMLInputElement).value = ''; renderTrade(); }));
+    box.querySelectorAll<HTMLElement>('[data-q]').forEach(b => (b.onclick = () => { const m = side === 'buy' ? maxBuy(S!, sel) : (S!.holdings[sel]?.qty || 0); const v = Math.floor(m * +b.dataset.q!); qtyVal = v > 0 ? String(v) : ''; ($('qty') as HTMLInputElement).value = qtyVal; if (!(v > 0)) toast(side === 'buy' ? '現金不夠買 1 個' : '沒有持有'); renderTrade(); }));
+    box.querySelectorAll<HTMLElement>('[data-step]').forEach(b => (b.onclick = () => { const m = side === 'buy' ? maxBuy(S!, sel) : (S!.holdings[sel]?.qty || 0); const v = Math.max(0, Math.min(m, Math.floor(+qtyVal || 0) + stepQty(m) * +b.dataset.step!)); qtyVal = v ? String(v) : ''; ($('qty') as HTMLInputElement).value = qtyVal; renderTrade(); }));
+    $('qty').addEventListener('input', e => { qtyVal = (e.target as HTMLInputElement).value; renderTrade(); });
+    $('bk').addEventListener('click', e => { const r = (e.target as HTMLElement).closest('[data-bs]') as HTMLElement | null; if (!r) return; side = r.dataset.bs as any; renderTrade(); });
+    $('go').onclick = doTrade;
+  }
+  box.querySelectorAll<HTMLElement>('[data-side]').forEach(b => b.classList.toggle('on', b.dataset.side === side));
+  box.classList.toggle('isSell', side === 'sell');
+  // 五檔
+  const bk = book(x); const mx = Math.max(...bk.ask.map(a => a[1]), ...bk.bid.map(a => a[1]));
+  const lv = (p: number, q: number, k: 'ask' | 'bid') => `<div class="lv ${k}" data-bs="${k === 'ask' ? 'buy' : 'sell'}" title="${k === 'ask' ? '有人掛這個價格在賣，點這裡切到「買進」' : '有人出這個價格在收，點這裡切到「賣出」'}"><i style="width:${q / mx * 100}%"></i><span class="${cls(p - x.ref)}">${fmt(p)}</span><b>${fmt(q)}</b></div>`;
+  $('bk').innerHTML = `<div class="bh"><span>委賣價</span><span>數量</span></div>${[...bk.ask].reverse().map(a => lv(a[0], a[1], 'ask')).join('')}
+    <div class="last"><span class="${cls(x.p - x.ref)}">${fmt(x.p)}</span><small class="${cls(x.p - x.ref)}">${sign(chg(x.p, x.ref))}</small></div>
+    ${bk.bid.map(a => lv(a[0], a[1], 'bid')).join('')}<div class="bh"><span>委買價</span><span>數量</span></div>`;
+  // 分時明細
+  const iv = x.intraVol || [];
+  const rows: string[] = [];
+  for (let i = x.intraday.length - 1; i >= 1 && rows.length < 14; i--) { const p = x.intraday[i], d = p - x.intraday[i - 1]; rows.push(`<div class="tr"><span>${hhmm(i)}</span><span class="${cls(p - x.ref)}">${fmt(p)}</span><span class="${cls(d)}">${d > 0 ? '▲' : d < 0 ? '▼' : ''}${fmt(Math.abs(d))}</span><span>${fmt(iv[i] || 0)}</span></div>`); }
+  $('tk').innerHTML = rows.join('') || '<div class="mut sm" style="padding:.5rem 0">開盤後才會有成交</div>';
+  // 下單
+  const m = side === 'buy' ? maxBuy(s, sel) : (h?.qty || 0);
+  $('qtyMax').textContent = side === 'buy' ? `最多可買 ${fmt(m)}` : `庫存 ${fmt(m)}`;
+  const q = Math.floor(+qtyVal || 0);
+  const go = $('go') as HTMLButtonElement;
+  go.className = 'go ' + side; go.textContent = `${side === 'buy' ? '買進' : '賣出'}${q > 0 ? ' ' + fmt(q) + ' 個' : ''}`;
+  go.disabled = !(q > 0) || q > m || s.over;
+  if (q > 0) {
+    const qt = quote(s, sel, side, q);
+    const pnl = side === 'sell' && h ? qt.total - h.cost / h.qty * q : null;
+    $('pv').innerHTML = `<div><small>預估成交均價</small><b class="num">${fmt(qt.price)}</b></div>
+      <div><small>${term('slip')}</small><b class="num ${qt.impact > 0.03 ? 'up' : ''}">${(qt.impact * 100).toFixed(1)}%</b></div>
+      <div><small>${side === 'buy' ? term('tax', `市場稅 ${Math.round(taxRate(s) * 100)}%`) : '市場稅'}</small><b class="num">${side === 'buy' ? fmt(qt.tax) : '賣出不收'}</b></div>
+      <div><small>${side === 'buy' ? '應付金額' : '應收金額'}${pnl != null ? `（${pnl >= 0 ? '賺' : '賠'} ${fmt(Math.abs(pnl))}）` : ''}</small><b class="num ${pnl != null ? cls(pnl) : ''}">${fmt(qt.total)}</b></div>`;
+    const warns: string[] = [];
+    if (qt.impact > 0.05) warns.push(`一次${side === 'buy' ? '買' : '賣'}這麼多，會吃掉好幾檔掛單，價格被你推${side === 'buy' ? '高' : '低'} ${(qt.impact * 100).toFixed(0)}%。可以分幾天慢慢${side === 'buy' ? '買' : '賣'}。`);
+    if (q > m) warns.push(side === 'buy' ? '現金不夠。' : '庫存不夠。');
+    if (side === 'buy' && x.p >= x.ref * (1 + LIMIT) * 0.999) warns.push('已經漲停，追高要小心。');
+    $('tradeWarn').textContent = warns.join(' ');
+  } else { $('pv').innerHTML = `<div class="full mut">輸入數量後，這裡會預估成交均價、${term('slip')}和${term('tax')}。</div>`; $('tradeWarn').textContent = ''; }
+}
+function doTrade() {
+  const r = trade(S!, sel, side, Math.floor(+qtyVal));
+  toast(r.msg);
+  if (r.ok) {
+    const t = r.trade!; const x = stockOf(S!, t.id);
+    S!.news.push({ day: S!.day, tick: S!.tick, kind: 'trade', text: `你${t.side === 'buy' ? '買進' : '賣出'}「${x.name}」${fmt(t.qty)} 個，均價 ${fmt(t.price)}${t.pnl != null ? `，${t.pnl >= 0 ? '賺' : '賠'} ${fmt(Math.abs(t.pnl))}` : ''}`, ids: [t.id] });
+    qtyVal = ''; ($('qty') as HTMLInputElement).value = ''; save();
+  }
+  render();
+}
+
+function renderHoldings() {
+  const s = S!; const ids = Object.keys(s.holdings).map(Number);
+  $('holdings').innerHTML = ids.length ? ids.map(id => {
+    const h = s.holdings[id], x = stockOf(s, id), v = h.qty * x.p, pnl = v - h.cost, r = pnl / h.cost * 100;
+    return `<div class="hold" data-id="${id}"><div><div class="nm">${esc(x.name)}</div><span class="mut">${fmt(h.qty)} 個 · 成本 ${fmt(h.cost / h.qty)}</span></div><div style="text-align:right"><b class="num">${fmt(v)}</b><div class="${cls(pnl)} num">${pnl >= 0 ? '+' : ''}${fmt(pnl)}（${sign(r, 1)}）</div></div></div>`;
+  }).join('') : '<div class="empty">還沒有買任何東西。先從左邊挑一檔，或等新聞出現再行動。</div>';
+}
+let newsSig = '';
+function renderNews() {
+  const s = S!; const sig = s.news.length + '';
+  if (sig === newsSig) return; newsSig = sig;
+  $('news').innerHTML = s.news.slice(-60).reverse().map(n => {
+    const txt = esc(n.text).replace(/^【(.+?)】/, '<b>【$1】</b>');
+    return `<div class="news ${n.kind}" ${n.ids?.length ? `data-ids="${n.ids.join(',')}"` : ''}><span class="t">第${n.day + 1}天 ${hhmm(n.tick)}</span>${txt}</div>`;
+  }).join('');
+}
+let tapeSig = '';
+function renderTape() {
+  const s = S!; const last = s.tape.slice(-30); const sig = last.length + ':' + (last[last.length - 1]?.tick ?? '') + ':' + s.day;
+  if (sig === tapeSig) return; tapeSig = sig;
+  $('tape').innerHTML = last.map(t => { const x = stockOf(s, t.id); const c = chg(t.price, x.ref); return `<span>${t.troll ? '⚠ ' : ''}${esc(x.name)} <b class="${t.troll ? '' : cls(c)}" ${t.troll ? 'style="color:#ff9f43"' : ''}>${fmt(t.price)}</b> ×${fmt(t.qty)}</span>`; }).join('') || '<span class="mut">等待成交…</span>';
+}
+
+/* ---------- 視窗 ---------- */
+function modal(html: string) { $('modalCard').innerHTML = html; $('modal').hidden = false; }
+function closeModal() { $('modal').hidden = true; showNext(); }
+function showNext() {
+  if (!S) return;
+  const k = queue.shift();
+  if (!k) { $('modal').hidden = true; if (!S.over) setSpeed(lastSpeed); render(); return; }
+  if (k.startsWith('event:')) {
+    const ev = S.events.find(e => e.id === +k.slice(6))!;
+    const chips = ev.targets.slice(0, 12).map(id => `<span class="chip" data-go="${id}">${esc(stockOf(S!, id).name)}</span>`).join('');
+    const hint: Record<string, string> = {
+      moogle: '這種「供給變多」的消息通常是長期利空。已經持有的話，越早賣越好；想抄底要等跌勢停下來。',
+      recipe: '新需求出現時，價格常常連續漲停好幾天，之後會回落到比原本高一點的位置。',
+      primal: '備戰需求是短期的，熱潮過後價格會慢慢回來。',
+      festival: '節慶買氣只維持幾天。',
+      undercut: '賣家互相削價時，價格會一天比一天低。手上有貨的話要決定：跟著降價賣掉，還是先抱著等殺價結束？',
+      troll: '跑馬燈上出現的天價成交，通常只是有人斗內或亂掛價。看成交量和隔天的價格就知道是不是真的漲了。',
+    };
+    modal(`<h2>${ev.type === 'troll' ? '⚠ ' : '📢 '}${ev.title}</h2><p>${esc(ev.text)}</p><div class="chips">${chips}</div><p class="mut" style="font-size:13px">💡 ${hint[ev.type] || ''}</p><div class="btns"><button class="primary" data-close>知道了</button></div>`);
+  } else if (k === 'rumor') {
+    const r = [...S.news].reverse().find(n => n.kind === 'rumor');
+    modal(`<h2>🕵 情報網傳來消息</h2><p>${esc(r?.text || '')}</p><p class="mut" style="font-size:13px">傳聞不一定會指名是哪一檔，要自己判斷。明天開盤就會揭曉。</p><div class="btns"><button class="primary" data-close>知道了</button></div>`);
+  } else if (k === 'week') {
+    const nc = nextCheck(S)!;
+    modal(`<h2>✅ 第 ${S.day} 天結算過關</h2><p>總資產 <b>${fmt(assets(S))}</b>。下一關：第 <b>${nc.day}</b> 天收盤前要有 <b>${fmt(nc.target)}</b>。</p>${skillHtml()}<div class="btns"><button class="primary" data-close>繼續交易</button></div>`);
+  } else if (k === 'warn') {
+    const nc = nextCheck(S)!;
+    modal(`<h2>⏰ 明天就要結算</h2><p>明天（第 ${nc.day} 天）收盤時總資產要有 <b>${fmt(nc.target)}</b>，你現在有 <b class="up">${fmt(assets(S))}</b>，還差 <b>${fmt(nc.target - assets(S))}</b>。</p><p class="mut" style="font-size:13px">總資產＝現金＋持股用目前價格計算的價值。沒有達到目標，遊戲就結束。</p><div class="btns"><button class="primary" data-close>了解</button></div>`);
+  } else if (k === 'over') { showEnd(); }
+  else showNext();
+}
+function skillHtml() {
+  const s = S!;
+  return `<h3 style="margin:14px 0 4px">技能 <small class="mut">剩 ${s.skillPoints} 點</small></h3><div class="skills">${SKILLS.map(k => {
+    const has = s.skills.includes(k.key);
+    return `<div class="skill"><div><b>${k.name}</b><br><small>${k.desc}</small></div>${has ? '<span class="mut">已學會</span>' : `<button data-learn="${k.key}" ${s.skillPoints > 0 ? '' : 'disabled'}>學習</button>`}</div>`;
+  }).join('')}</div>`;
+}
+
+const LESSONS: Record<string, string> = {
+  ref: '<b>參考價</b>：每天的漲跌都是跟昨天收盤價比，不是跟你的買入價比。',
+  slip: '<b>滑價</b>：你有一筆交易一次買賣太多，價格被你自己推動。冷門商品要分批進出。',
+  troll: '<b>亂掛價</b>：跑馬燈上的天價不一定是真的。要看成交量和之後的價格。',
+  limit: '<b>漲跌停</b>：大消息出來時，價格會連續碰到 ±10% 的限制，一天漲不完就分好幾天漲。',
+  drawdown: '<b>回檔</b>：你的資產曾經從高點回落超過 15%。把錢全部押在一檔上，波動就會很大。',
+};
+function showEnd() {
+  const s = S!; const rep = finalReport(s); setSpeed(0);
+  const head = s.ending?.key === 'bankrupt' ? `<h1>💸 結算失敗</h1><p>第 ${s.ending.failedDay} 天收盤資產沒有達到目標。<b>回去採集吧……</b> 下次試試看等新聞出來再行動。</p>`
+    : s.ending?.key === 'tycoon' ? `<h1>👑 大富豪</h1><p>30 天後你的資產超過 ${fmt(TYCOON)}，成為艾奧傑亞市場板的傳說。</p>`
+      : `<h1>🎉 過關</h1><p>撐過 30 天的所有結算，你是合格的市場板商人。資產達到 ${fmt(TYCOON)} 可以解鎖大富豪結局。</p>`;
+  const t = (x: any) => x ? `${esc(stockOf(s, x.id).name)}（第 ${x.day + 1} 天，${x.pnl >= 0 ? '賺' : '賠'} ${fmt(Math.abs(x.pnl))}）` : '還沒有賣出紀錄';
+  modal(`${head}
+    <div class="stats"><div><span>最後資產</span><b class="num ${cls(rep.ret)}">${fmt(rep.assets)}</b></div><div><span>報酬率</span><b class="${cls(rep.ret)}">${sign(rep.ret * 100, 1)}</b></div><div><span>最大回落</span><b>${(rep.mdd * 100).toFixed(1)}%</b></div></div>
+    <canvas id="endChart"></canvas>
+    ${rep.titles.length ? `<h3>獲得稱號</h3><div class="chips">${rep.titles.map(x => `<span class="chip" title="${x.desc}">🏅 ${x.name}</span>`).join('')}</div>` : ''}
+    <p style="font-size:13px">最賺的一筆：${t(rep.best)}<br>最虧的一筆：${t(rep.worst)}</p>
+    <h3>這局學到的</h3>${rep.lessons.map(k => `<div class="lesson">${LESSONS[k]}</div>`).join('')}
+    <div class="btns"><button id="dlPng">下載戰績圖</button><button data-new>再玩一局</button><button class="primary" data-close>看盤面</button></div>`);
+  drawAssetChart($('endChart') as HTMLCanvasElement, s);
+  $('dlPng').onclick = () => downloadCard(rep);
+}
+function drawAssetChart(cv: HTMLCanvasElement, s: State) {
+  const { g, w, h } = setupCanvas(cv); const v = s.assetsHist;
+  const lines = CHECKS.map(c => c.target);
+  const mn = Math.min(...v, ...lines) * 0.97, mx = Math.max(...v, ...lines) * 1.03;
+  const X = (i: number) => 10 + i / DAYS * (w - 20), Y = (a: number) => 8 + (1 - (a - mn) / (mx - mn)) * (h - 16);
+  g.setLineDash([3, 3]); g.strokeStyle = '#e8b85c88';
+  CHECKS.forEach((c, k) => { const x0 = k ? X(CHECKS[k - 1].day) : X(0); g.beginPath(); g.moveTo(x0, Y(c.target)); g.lineTo(X(c.day), Y(c.target)); g.stroke(); });
+  g.setLineDash([]); g.strokeStyle = v[v.length - 1] >= START_CASH ? css('--up') : css('--down'); g.lineWidth = 2;
+  g.beginPath(); v.forEach((a, i) => (i ? g.lineTo(X(i), Y(a)) : g.moveTo(X(i), Y(a)))); g.stroke();
+}
+function downloadCard(rep: ReturnType<typeof finalReport>) {
+  const s = S!; const cv = document.createElement('canvas'); cv.width = 800; cv.height = 450;
+  const g = cv.getContext('2d')!;
+  g.fillStyle = '#0d1117'; g.fillRect(0, 0, 800, 450);
+  g.fillStyle = '#e8b85c'; g.font = 'bold 30px "Microsoft JhengHei",sans-serif'; g.fillText('艾奧傑亞炒股模擬 戰績', 36, 60);
+  const end = s.ending?.key === 'bankrupt' ? `結算失敗（第 ${s.ending.failedDay} 天）` : s.ending?.key === 'tycoon' ? '大富豪' : '過關';
+  g.fillStyle = '#e6edf3'; g.font = '22px "Microsoft JhengHei",sans-serif';
+  g.fillText(`結局：${end}`, 36, 110); g.fillText(`最後資產：${fmt(rep.assets)}（${sign(rep.ret * 100, 1)}）`, 36, 146);
+  g.fillText(`稱號：${rep.titles.map(t => t.name).join('、') || '—'}`, 36, 182);
+  const sub = document.createElement('canvas'); sub.style.width = '728px'; sub.style.height = '210px'; document.body.appendChild(sub);
+  drawAssetChart(sub, s); g.drawImage(sub, 36, 210, 728, 210); sub.remove();
+  const a = document.createElement('a'); a.download = `艾奧傑亞炒股-第${s.seed}局.png`; a.href = cv.toDataURL('image/png'); a.click();
+}
+function showTitle() {
+  setSpeed(0);
+  const has = !!load();
+  modal(`<div class="title-screen"><h1>艾奧傑亞炒股模擬</h1><p class="mut">v0.1 試玩版 · 把 FF14 市場板當成股市玩</p>
+    <ol class="rules">
+      <li>你有 <b>${fmt(START_CASH)}</b> 金幣，可以買賣 30 檔 FF14 物品（料理、藥水、素材、家具、裝備）。</li>
+      <li>每週結算一次：第 ${CHECKS.map(c => c.day).join('、')} 天收盤時，總資產要達到目標，不然遊戲結束。</li>
+      <li>價格每天最多漲跌 10%。新聞事件（莫古莫古活動、新配方、極神開放……）會讓價格大幅變動。</li>
+      <li>買東西要付 5% 市場稅，一次買太多會有滑價。把滑鼠移到<span class="term" data-term="slip">虛線底的名詞</span>上可以看解釋。</li>
+      <li>時間可以暫停、1×、2×、4×，或直接跳到隔天。事件發生時會自動暫停。</li>
+    </ol>
+    <div class="btns">${has ? '<button data-continue>繼續上一局</button>' : ''}<button class="primary" data-new>開新的一局</button></div></div>`);
+}
+function startNew() { S = newGame(); sel = S.stocks[0].id; queue.length = 0; listSig = ''; newsSig = ''; save(); $('modal').hidden = true; render(); setSpeed(1); }
+function cont() { S = load(); if (!S) return startNew(); sel = S.stocks[0].id; listSig = ''; newsSig = ''; $('modal').hidden = true; render(); if (S.over) showEnd(); else setSpeed(0); }
+
+/* ---------- 事件綁定 ---------- */
+document.addEventListener('click', e => {
+  const el = e.target as HTMLElement;
+  const row = el.closest('.row, .hold') as HTMLElement | null;
+  if (row?.dataset.id) { sel = +row.dataset.id; qtyVal = ''; const q = document.getElementById('qty') as HTMLInputElement | null; if (q) q.value = ''; render(); return; }
+  const nw = el.closest('[data-ids]') as HTMLElement | null;
+  if (nw && S) { sel = +nw.dataset.ids!.split(',')[0]; render(); return; }
+  const go = el.closest('[data-go]') as HTMLElement | null;
+  if (go) { sel = +go.dataset.go!; $('modal').hidden = true; queue.length ? showNext() : (setSpeed(0), render()); return; }
+  if (el.closest('[data-close]')) { if (S?.over) { $('modal').hidden = true; render(); } else closeModal(); return; }
+  if (el.closest('[data-new]')) { startNew(); return; }
+  if (el.closest('[data-continue]')) { cont(); return; }
+  const ln = el.closest('[data-learn]') as HTMLElement | null;
+  if (ln && S) {
+    if (learn(S, ln.dataset.learn!)) { save(); toast('學會「' + SKILLS.find(k => k.key === ln.dataset.learn)!.name + '」'); }
+    const sk = $('modalCard').querySelector('.skills'); const h = sk?.previousElementSibling;
+    if (sk && h) { h.remove(); sk.outerHTML = skillHtml(); }
+    render(); return;
+  }
+  const sb = el.closest('#speed button') as HTMLElement | null;
+  if (sb && S && !S.over) { const v = sb.dataset.s!; if (v === 'next') nextDay(); else setSpeed(+v); return; }
+  const tab = el.closest('[data-sec]') as HTMLElement | null;
+  if (tab) { sector = tab.dataset.sec!; renderTabs(); render(); return; }
+  const zb = el.closest('[data-z]') as HTMLElement | null;
+  if (zb) { const i = ZOOMS.indexOf(zoom); zoom = ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, (i < 0 ? 2 : i) + +zb.dataset.z!))]; applyZoom(); toast(`介面大小 ${zoom}`); S && render(); return; }
+  const ct = el.closest('[data-c]') as HTMLElement | null;
+  if (ct) { chartMode = ct.dataset.c as any; document.querySelectorAll('.chartTabs button').forEach(b => b.classList.toggle('on', b === ct)); render(); return; }
+  if (el.closest('#skillBtn') && S) { setSpeed(0); modal(`<h2>技能</h2><p class="mut">每過一週結算會得到 1 個技能點。</p>${skillHtml()}<div class="btns"><button class="primary" data-close>關閉</button></div>`); return; }
+  if (el.closest('#menuBtn')) { showTitle(); return; }
+});
+document.addEventListener('keydown', e => {
+  if ((e.target as HTMLElement).tagName === 'INPUT' || !S || S.over || !$('modal').hidden) return;
+  if (e.code === 'Space') { e.preventDefault(); setSpeed(speed ? 0 : lastSpeed); }
+  if (e.key === '1') setSpeed(1); if (e.key === '2') setSpeed(2); if (e.key === '4') setSpeed(4);
+  if (e.key.toLowerCase() === 'n') nextDay();
+});
+addEventListener('resize', () => S && render());
+
+renderTabs();
+S = load() || newGame(); sel = S.stocks[0].id; render();
+showTitle();
+requestAnimationFrame(loop);

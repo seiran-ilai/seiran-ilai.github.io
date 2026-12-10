@@ -1,0 +1,385 @@
+// 艾奧傑亞炒股模擬：遊戲引擎（不依賴畫面，可在 Node 跑平衡模擬）
+import STOCKS from '../data/stocks.json';
+
+export const TICKS = 24;          // 一天切成 24 小段
+export const DAYS = 30;           // 一局 30 天
+export const LIMIT = 0.10;        // 漲跌停 ±10%
+export const START_CASH = 1_000_000;
+export const TYCOON = 1_350_000;   // 最後資產達到這個數字＝大富豪結局
+export const CHECKS: { day: number; target: number }[] = [
+  { day: 7, target: 980_000 },
+  { day: 14, target: 1_050_000 },
+  { day: 21, target: 1_120_000 },
+  { day: 30, target: 1_180_000 },
+];
+
+export const SECTORS = [
+  { key: 'food', name: '料理股' },
+  { key: 'potion', name: '藥水股' },
+  { key: 'material', name: '素材股' },
+  { key: 'furniture', name: '家具股' },
+  { key: 'gear', name: '裝備股' },
+];
+export const SECTOR_NAME: Record<string, string> = Object.fromEntries(SECTORS.map(s => [s.key, s.name]));
+
+export const SKILLS = [
+  { key: 'intel', name: '情報網', desc: '事件發生前 1 天先收到傳聞。' },
+  { key: 'tax', name: '稅務專家', desc: '買入稅從 5% 降到 3%。' },
+  { key: 'whale', name: '大戶手法', desc: '大量買賣時的滑價減半。' },
+];
+
+type Regime = 'calm' | 'up' | 'down' | 'wild';
+export const REGIME_NAME: Record<Regime, string> = { calm: '穩定', up: '緩漲', down: '急跌', wild: '混亂' };
+const REGIME: Record<Regime, { drift: number; vol: number }> = {
+  calm: { drift: 0, vol: 0.6 },
+  up: { drift: 0.015, vol: 1 },
+  down: { drift: -0.025, vol: 1.1 },
+  wild: { drift: 0, vol: 1.8 },
+};
+
+export interface Candle { o: number; h: number; l: number; c: number; v: number; troll?: number }
+export interface Stock {
+  id: number; name: string; icon: number; sector: string; arch: string;
+  anchor: number; vel: number; sigma: number; kappa: number;
+  p: number; ref: number; logBase: number; regime: Regime;
+  eventMult: number; volMult: number;
+  today: Candle; intraday: number[]; intraVol?: number[]; hist: Candle[];
+}
+export interface Holding { qty: number; cost: number }
+export interface GameEvent {
+  id: number; type: string; day: number; targets: number[]; title: string; text: string; rumor: string;
+}
+export interface News { day: number; tick: number; kind: 'event' | 'rumor' | 'system' | 'trade' | 'troll'; text: string; ids?: number[] }
+export interface Trade { day: number; tick: number; id: number; side: 'buy' | 'sell'; qty: number; price: number; total: number; pnl?: number }
+export interface Tape { day: number; tick: number; id: number; price: number; qty: number; troll?: boolean }
+
+export interface State {
+  version: 1; seed: number; rng: number;
+  day: number; tick: number; over: boolean;
+  ending: null | { key: 'bankrupt' | 'clear' | 'tycoon'; failedDay?: number };
+  cash: number; holdings: Record<number, Holding>;
+  skills: string[]; skillPoints: number;
+  stocks: Stock[]; events: GameEvent[]; news: News[]; trades: Trade[]; tape: Tape[];
+  assetsHist: number[]; checksPassed: number[];
+  pnlById: Record<number, number>;
+  announcedDay?: number;  // 已經公告過事件的日子（公告當下先暫停，價格還沒動）
+  pending: string[];   // 給畫面的通知（事件、週結算等），畫面讀完清掉
+}
+
+/* ---------- 種子亂數（mulberry32） ---------- */
+function nextRand(s: State): number {
+  let t = (s.rng = (s.rng + 0x6d2b79f5) | 0);
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+function gauss(s: State): number {
+  const u = Math.max(1e-9, nextRand(s)), v = nextRand(s);
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+const pickOne = <T>(s: State, a: T[]) => a[Math.floor(nextRand(s) * a.length)];
+const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
+
+/* ---------- 開局 ---------- */
+export function newGame(seed = (Math.random() * 2 ** 31) | 0): State {
+  const s: State = {
+    version: 1, seed, rng: seed, day: 0, tick: 0, over: false, ending: null,
+    cash: START_CASH, holdings: {}, skills: [], skillPoints: 1,
+    stocks: [], events: [], news: [], trades: [], tape: [],
+    assetsHist: [START_CASH], checksPassed: [], pnlById: {}, pending: [],
+  };
+  const regimes: Regime[] = ['calm', 'up', 'down', 'wild'];
+  s.stocks = (STOCKS as any[]).map(d => {
+    // 開局價格在基準價 ±10% 內隨機
+    const p0 = d.price * Math.exp((nextRand(s) - 0.5) * 0.2);
+    const hist: Candle[] = [];
+    // 產生開局前 20 天的歷史 K 線
+    let p = p0 * Math.exp((nextRand(s) - 0.5) * 0.3);
+    for (let k = 0; k < 20; k++) {
+      const o = p;
+      let h = o, l = o;
+      for (let t = 0; t < 6; t++) {
+        p = p * Math.exp(d.sigma / Math.sqrt(6) * gauss(s) + d.kappa / 6 * Math.log(p0 / p));
+        h = Math.max(h, p); l = Math.min(l, p);
+      }
+      hist.push({ o, h, l, c: p, v: Math.round(d.vel * (0.6 + nextRand(s) * 0.8)) });
+    }
+    const st: Stock = {
+      id: d.id, name: d.name, icon: d.icon, sector: d.sector, arch: d.arch,
+      anchor: d.price, vel: d.vel, sigma: d.sigma, kappa: d.kappa,
+      p, ref: p, logBase: Math.log(p0), regime: pickOne(s, regimes),
+      eventMult: 1, volMult: 1,
+      today: { o: p, h: p, l: p, c: p, v: 0 }, intraday: [p], intraVol: [0], hist,
+    };
+    return st;
+  });
+  scheduleEvents(s);
+  s.news.push({ day: 0, tick: 0, kind: 'system', text: `開盤！你有 ${fmt(START_CASH)} 金幣。第 7 天收盤時資產要達到 ${fmt(CHECKS[0].target)}。` });
+  return s;
+}
+
+/* ---------- 事件 ---------- */
+const byId = (s: State, id: number) => s.stocks.find(x => x.id === id)!;
+function scheduleEvents(s: State) {
+    const used = new Set<number>();
+  let eid = 1;
+  // 第一週保證有一個利多事件（第 2～4 天），之後共約 10 個事件分散在第 5～27 天
+  const firstDay = 2 + Math.floor(nextRand(s) * 3);
+  used.add(firstDay);
+  s.events.push(makeEvent(s, eid++, pickOne(s, ['recipe', 'primal', 'festival']), firstDay));
+  const rest = ['moogle', 'recipe', 'primal', 'festival', 'undercut', 'troll'];
+  for (let k = 0; k < 9; k++) {
+    let day = 5 + Math.floor(nextRand(s) * 23);
+    while (used.has(day)) day = 5 + ((day - 4) % 23);
+    used.add(day);
+    const type = k < rest.length ? rest[k] : pickOne(s, rest.filter(t => t !== 'moogle'));
+    s.events.push(makeEvent(s, eid++, type, day));
+  }
+  s.events.sort((a, b) => a.day - b.day);
+}
+function makeEvent(s: State, id: number, type: string, day: number): GameEvent {
+  const inSec = (sec: string[]) => s.stocks.filter(x => sec.includes(x.sector));
+  const pickN = (pool: Stock[], n: number) => { const a = [...pool]; const r: number[] = []; while (r.length < n && a.length) r.push(a.splice(Math.floor(nextRand(s) * a.length), 1)[0].id); return r; };
+  const names = (ids: number[]) => ids.map(i => `「${byId(s, i).name}」`).join('、');
+  switch (type) {
+    case 'moogle': {
+      const pool = s.stocks.filter(x => ['furniture', 'gear'].includes(x.sector)).sort((a, b) => b.anchor - a.anchor).slice(0, 6);
+      const t = pickN(pool, 2);
+      return { id, type, day, targets: t, title: '莫古莫古大作戰', text: `莫古莫古活動公告：${names(t)} 將成為活動獎勵，免費就能拿到。價格預計大跌，而且回不去了。`, rumor: `聽說下一次莫古莫古活動會送出高價的家具或裝備……` };
+    }
+    case 'recipe': {
+      const t = pickN(inSec(['material']), 2);
+      return { id, type, day, targets: t, title: '新版本：新配方', text: `新配方公開！${names(t)} 是新配方的材料，需求暴增。`, rumor: `有人在測試伺服器看到新配方，好像會用到素材……` };
+    }
+    case 'primal': {
+      const t = inSec(['food', 'potion']).map(x => x.id);
+      return { id, type, day, targets: t, title: '極神開放', text: `新的極神討伐戰開放！大家都在買料理和藥水備戰。`, rumor: `官方預告近期會開放新的高難副本。` };
+    }
+    case 'festival': {
+      const t = pickN(inSec(['food', 'furniture']), 3);
+      return { id, type, day, targets: t, title: '節慶活動', text: `節慶活動開始！${names(t)} 買氣上升。`, rumor: `節慶活動快到了，佈置和派對用品可能會熱賣。` };
+    }
+    case 'undercut': {
+      const t = pickN(s.stocks.filter(x => x.arch === 'undercut' || x.sector === 'material'), 1);
+      return { id, type, day, targets: t, title: '殺價戰爆發', text: `${names(t)} 的賣家開始互相削價，每天越賣越便宜。`, rumor: `市場上好像有一批新的賣家要進場……` };
+    }
+    default: {
+      const t = pickN(s.stocks, 1);
+      return { id, type: 'troll', day, targets: t, title: '有人亂掛價', text: `${names(t)} 出現一筆 10 倍價的成交。這通常是斗內或亂掛價，不是真的漲了，別被騙去追高。`, rumor: `（亂掛價沒有傳聞）` };
+    }
+  }
+}
+// 事件對個股的影響：回傳「基準價倍率」與「成交量倍率」，t 為事件開始後經過的天數（可為小數）
+function eventEffect(ev: GameEvent, t: number): { mult: number; vol: number } {
+  if (t < 0) return { mult: 1, vol: 1 };
+  switch (ev.type) {
+    case 'moogle': return { mult: 1 - 0.7 * Math.min(1, t / 2), vol: t < 3 ? 2.5 : 0.6 };
+    case 'recipe': { const peak = 1.6, settle = 1.2; const m = t < 1 ? 1 + (peak - 1) * t : settle + (peak - settle) * Math.pow(0.5, (t - 1) / 2); return { mult: m, vol: t < 4 ? 3 : 1.3 }; }
+    case 'primal': { const m = t < 1 ? 1 + 0.3 * t : t < 5 ? 1.3 : Math.max(1, 1.3 - 0.15 * (t - 5)); return { mult: m, vol: t < 5 ? 2 : 1 }; }
+    case 'festival': return { mult: t < 4 ? 1.2 : Math.max(1, 1.2 - 0.1 * (t - 4)), vol: t < 4 ? 1.6 : 1 };
+    case 'undercut': return { mult: Math.pow(0.98, Math.min(4, t)), vol: 1.2 };
+    default: return { mult: 1, vol: 1 };
+  }
+}
+
+/* ---------- 時間推進 ---------- */
+export function assets(s: State): number {
+  let v = s.cash;
+  for (const id in s.holdings) v += s.holdings[id].qty * byId(s, +id).p;
+  return v;
+}
+export function nextCheck(s: State) { return CHECKS.find(c => c.day > s.day) || null; }
+
+/** 推進一小段（1/24 天）。回傳是否需要自動暫停。 */
+export function step(s: State): boolean {
+  if (s.over) return true;
+  let pause = false;
+  const d = s.day, tk = s.tick;
+  // 一天開始：先公告事件與傳聞（這一步不推進時間，讓玩家在價格反應前看到新聞）
+  if (tk === 0 && s.announcedDay !== d) {
+    s.announcedDay = d;
+    for (const ev of s.events) {
+      if (ev.day === d + 1 && s.skills.includes('intel') && ev.type !== 'troll') {
+        s.news.push({ day: d, tick: 0, kind: 'rumor', text: `【傳聞】${ev.rumor}`, ids: ev.targets });
+        s.pending.push('rumor'); pause = true;
+      }
+      if (ev.day === d) {
+        s.news.push({ day: d, tick: 0, kind: ev.type === 'troll' ? 'troll' : 'event', text: `【${ev.title}】${ev.text}`, ids: ev.targets });
+        s.pending.push('event:' + ev.id); pause = true;
+      }
+    }
+    if (pause) return true;
+  }
+  // 大盤與類股共同波動
+  const mkt = gauss(s), sec: Record<string, number> = {};
+  for (const x of SECTORS) sec[x.key] = gauss(s);
+  const tDay = d + tk / TICKS;
+  for (const x of s.stocks) {
+    let mult = 1, volm = 1;
+    for (const ev of s.events) if (ev.targets.includes(x.id)) { const e = eventEffect(ev, tDay - ev.day); mult *= e.mult; volm *= e.vol; }
+    const prevMult = x.eventMult;
+    x.eventMult = mult; x.volMult = volm;
+    const R = REGIME[x.regime];
+    // 隱藏走勢讓基準價慢慢漂移；同時很弱地拉回原始基準，避免一路漲到天上
+    x.logBase += R.drift / TICKS + 0.02 / TICKS * (Math.log(x.anchor) - x.logBase);
+    const target = x.logBase + Math.log(mult);
+    const sig = x.sigma * R.vol / Math.sqrt(TICKS);
+    let lp = Math.log(x.p) + Math.log(mult / prevMult);  // 事件直接推動價格（仍受漲跌停限制）
+    const pull = x.kappa * 1.5 + (Math.abs(mult - 1) > 0.02 ? 2.5 : 0);  // 事件期間價格會積極追向新基準（常見連續漲停／跌停）
+    lp += pull / TICKS * (target - lp) + sig * (0.3 * mkt + 0.4 * sec[x.sector] + 0.85 * gauss(s));
+    // 偶爾的跳動（冷門股比較常見）
+    if (nextRand(s) < 0.004 * (x.arch === 'volatile' ? 3 : 1)) lp += (nextRand(s) < 0.55 ? 1 : -1) * (0.05 + nextRand(s) * 0.08);
+    let p = Math.exp(lp);
+    p = clamp(p, x.ref * (1 - LIMIT), x.ref * (1 + LIMIT));
+    x.p = Math.max(1, p);
+    const v = Math.max(0, Math.round(x.vel / TICKS * volm * (0.4 + nextRand(s) * 1.2)));
+    x.today.v += v; x.today.h = Math.max(x.today.h, x.p); x.today.l = Math.min(x.today.l, x.p); x.today.c = x.p;
+    x.intraday.push(x.p); (x.intraVol ||= [0]).push(v);
+    if (v > 0 && nextRand(s) < 0.06) s.tape.push({ day: d, tick: tk, id: x.id, price: Math.round(x.p), qty: Math.max(1, Math.round(v * nextRand(s))) });
+  }
+  // 亂掛價：當天中午出現一筆 10 倍成交（只出現在影線與跑馬燈）
+  for (const ev of s.events) if (ev.type === 'troll' && ev.day === d && tk === 12) {
+    const x = byId(s, ev.targets[0]); const tp = Math.round(x.p * 10);
+    x.today.troll = tp; s.tape.push({ day: d, tick: tk, id: x.id, price: tp, qty: 1, troll: true });
+  }
+  if (s.tape.length > 120) s.tape.splice(0, s.tape.length - 120);
+
+  s.tick++;
+  if (s.tick >= TICKS) pause = endOfDay(s) || pause;
+  return pause;
+}
+
+function endOfDay(s: State): boolean {
+  let pause = false;
+  for (const x of s.stocks) {
+    x.hist.push({ ...x.today });
+    if (x.hist.length > 60) x.hist.shift();
+    x.ref = x.p;
+    x.today = { o: x.p, h: x.p, l: x.p, c: x.p, v: 0 };
+    x.intraday = [x.p]; x.intraVol = [0];
+    // 隱藏走勢每天有 12% 機率切換
+    if (nextRand(s) < 0.12) x.regime = pickOne(s, (['calm', 'up', 'down', 'wild'] as Regime[]).filter(r => r !== x.regime));
+  }
+  s.day++; s.tick = 0;
+  const a = assets(s);
+  s.assetsHist.push(a);
+  const chk = CHECKS.find(c => c.day === s.day);
+  if (chk) {
+    if (a < chk.target) {
+      s.over = true; s.ending = { key: 'bankrupt', failedDay: s.day };
+      s.news.push({ day: s.day, tick: 0, kind: 'system', text: `第 ${s.day} 天結算：資產 ${fmt(a)}，沒有達到 ${fmt(chk.target)}。` });
+      s.pending.push('over'); return true;
+    }
+    s.checksPassed.push(s.day);
+    if (s.day >= DAYS) {
+      s.over = true; s.ending = { key: a >= TYCOON ? 'tycoon' : 'clear' };
+      s.pending.push('over'); return true;
+    }
+    s.skillPoints++;
+    const nc = nextCheck(s)!;
+    s.news.push({ day: s.day, tick: 0, kind: 'system', text: `第 ${s.day} 天結算過關！獲得 1 個技能點。下一個目標：第 ${nc.day} 天資產 ${fmt(nc.target)}。` });
+    s.pending.push('week'); pause = true;
+  } else {
+    const nc = nextCheck(s);
+    if (nc && nc.day === s.day + 1 && a < nc.target) { s.pending.push('warn'); pause = true; }
+  }
+  return pause;
+}
+
+/* ---------- 交易 ---------- */
+export function taxRate(s: State) { return s.skills.includes('tax') ? 0.03 : 0.05; }
+export function impactOf(s: State, x: Stock, qty: number) {
+  const k = s.skills.includes('whale') ? 0.4 : 0.8;
+  return Math.min(0.3, k * x.sigma * Math.sqrt(qty / Math.max(0.5, x.vel)));
+}
+export function quote(s: State, id: number, side: 'buy' | 'sell', qty: number) {
+  const x = byId(s, id); qty = Math.max(0, Math.floor(qty));
+  const imp = impactOf(s, x, qty);
+  const price = side === 'buy' ? x.p * (1 + imp) : x.p * (1 - imp);
+  const gross = price * qty;
+  const tax = side === 'buy' ? gross * taxRate(s) : 0;
+  return { qty, price, impact: imp, gross, tax, total: side === 'buy' ? gross + tax : gross };
+}
+export function maxBuy(s: State, id: number) {
+  let lo = 0, hi = Math.max(1, Math.floor(s.cash / byId(s, id).p) + 1);
+  while (lo < hi) { const m = Math.ceil((lo + hi) / 2); if (quote(s, id, 'buy', m).total <= s.cash) lo = m; else hi = m - 1; }
+  return lo;
+}
+export function trade(s: State, id: number, side: 'buy' | 'sell', qty: number): { ok: boolean; msg: string; trade?: Trade } {
+  if (s.over) return { ok: false, msg: '遊戲已結束' };
+  qty = Math.floor(qty);
+  if (!(qty > 0)) return { ok: false, msg: '請輸入數量' };
+  const x = byId(s, id);
+  const h = s.holdings[id] || { qty: 0, cost: 0 };
+  if (side === 'sell' && qty > h.qty) return { ok: false, msg: `你只有 ${fmt(h.qty)} 個` };
+  const q = quote(s, id, side, qty);
+  if (side === 'buy' && q.total > s.cash) return { ok: false, msg: '現金不夠' };
+  let pnl: number | undefined;
+  if (side === 'buy') {
+    s.cash -= q.total; h.qty += qty; h.cost += q.total; s.holdings[id] = h;
+    x.p = Math.min(x.ref * (1 + LIMIT), x.p * (1 + q.impact * 0.5));
+  } else {
+    const avg = h.cost / h.qty; pnl = q.total - avg * qty;
+    s.cash += q.total; h.qty -= qty; h.cost -= avg * qty;
+    if (h.qty <= 0) delete s.holdings[id]; else s.holdings[id] = h;
+    s.pnlById[id] = (s.pnlById[id] || 0) + pnl;
+    x.p = Math.max(x.ref * (1 - LIMIT), x.p * (1 - q.impact * 0.5));
+  }
+  x.today.v += qty; x.today.h = Math.max(x.today.h, x.p); x.today.l = Math.min(x.today.l, x.p); x.today.c = x.p;
+  const t: Trade = { day: s.day, tick: s.tick, id, side, qty, price: q.price, total: q.total, pnl };
+  s.trades.push(t);
+  return { ok: true, msg: `${side === 'buy' ? '買進' : '賣出'} ${x.name} ${fmt(qty)} 個，成交價約 ${fmt(q.price)}`, trade: t };
+}
+export function learn(s: State, key: string) {
+  if (s.skillPoints <= 0 || s.skills.includes(key)) return false;
+  s.skills.push(key); s.skillPoints--; return true;
+}
+
+/* ---------- 結局與稱號 ---------- */
+export function finalReport(s: State) {
+  const a = assets(s);
+  const pnl: Record<number, number> = { ...s.pnlById };
+  for (const id in s.holdings) { const h = s.holdings[id]; pnl[+id] = (pnl[+id] || 0) + (h.qty * byId(s, +id).p - h.cost); }
+  const total = Object.values(pnl).reduce((x, y) => x + y, 0);
+  const byArch: Record<string, number> = {};
+  for (const id in pnl) { const x = byId(s, +id); byArch[x.arch] = (byArch[x.arch] || 0) + pnl[id]; }
+  let peak = s.assetsHist[0], mdd = 0;
+  for (const v of s.assetsHist) { peak = Math.max(peak, v); mdd = Math.max(mdd, 1 - v / peak); }
+  const titles: { key: string; name: string; desc: string }[] = [];
+  if (total > 0 && (byArch.blue || 0) > total * 0.5) titles.push({ key: 'king', name: '市場板之王', desc: '大部分獲利來自熱門權值股' });
+  if (total > 0 && (byArch.volatile || 0) > total * 0.5) titles.push({ key: 'gambler', name: '金碟賭徒', desc: '大部分獲利來自高波動投機股' });
+  if (mdd < 0.1 && a > START_CASH) titles.push({ key: 'steady', name: '穩健商人', desc: '整局資產最大回落不到 10%' });
+  // 抄底大師：在莫古莫古或殺價戰開始後 2 天內買進同一檔，最後賺錢
+  const crash = s.events.filter(e => e.type === 'moogle' || e.type === 'undercut');
+  const dip = crash.some(e => e.targets.some(id => s.trades.some(t => t.id === id && t.side === 'buy' && t.day >= e.day && t.day <= e.day + 2) && (pnl[id] || 0) > 0));
+  if (dip) titles.push({ key: 'dip', name: '抄底大師', desc: '在崩盤事件後買進並獲利' });
+  const moogle = s.events.find(e => e.type === 'moogle' && e.day < s.day);
+  if (moogle && s.ending?.key !== 'bankrupt' && moogle.targets.some(id => (pnl[id] || 0) < 0)) titles.push({ key: 'moogle', name: '莫古莫古受害者', desc: '在莫古莫古事件中虧錢，但還是撐過來了' });
+  const sells = s.trades.filter(t => t.side === 'sell' && t.pnl !== undefined);
+  const best = sells.reduce((m, t) => (!m || t.pnl! > m.pnl! ? t : m), null as Trade | null);
+  const worst = sells.reduce((m, t) => (!m || t.pnl! < m.pnl! ? t : m), null as Trade | null);
+  // 本局學到的概念
+  const lessons: string[] = [];
+  if (s.trades.some(t => quote(s, t.id, t.side, t.qty).impact > 0.03)) lessons.push('slip');
+  if (s.events.some(e => e.type === 'troll' && e.day < s.day)) lessons.push('troll');
+  if (s.stocks.some(x => x.hist.slice(-s.day).some(c => c.c >= c.o * 1.0999 || c.c <= c.o * 0.9001))) lessons.push('limit');
+  if (mdd > 0.15) lessons.push('drawdown');
+  lessons.push('ref');
+  return { assets: a, total, ret: a / START_CASH - 1, mdd, titles, best, worst, lessons: [...new Set(lessons)].slice(0, 3) };
+}
+
+export function fmt(n: number, d = 0) {
+  if (n == null || !isFinite(n)) return '—';
+  return Number(n).toLocaleString('zh-TW', { minimumFractionDigits: d, maximumFractionDigits: d });
+}
+export function stockOf(s: State, id: number) { return byId(s, id); }
+export function marketIndex(s: State) {
+  let num = 0, den = 0;
+  for (const x of s.stocks) { const w = x.anchor * x.vel; num += w * x.p / x.anchor; den += w; }
+  return (num / den) * 1000;
+}
+export function marketIndexRef(s: State) {
+  let num = 0, den = 0;
+  for (const x of s.stocks) { const w = x.anchor * x.vel; num += w * x.ref / x.anchor; den += w; }
+  return (num / den) * 1000;
+}
