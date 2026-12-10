@@ -168,8 +168,7 @@ function rollCityTax(s: State) {
   const pool = [...open];
   for (let i = 0; i < n; i++) { const c = pool.splice(Math.floor(nextRand(s) * pool.length), 1)[0]; tax[c.key] = 0.03; if (i === 0 && nextRand(s) < 0.12) tax[c.key] = 0; }
   s.cityTax = tax;
-  const cut = CITIES.filter(c => tax[c.key] < 0.05).map(c => `${c.name} ${Math.round(tax[c.key] * 100)}%`).join('、');
-  s.news.push({ day: s.day, tick: 0, kind: 'system', text: `今日賣方稅：${cut} 減稅，其他城市 5%。雇員登記在減稅城市，賣出時被扣的稅比較少。` });
+
 }
 export function cityName(key?: string) { return CITIES.find(c => c.key === key)?.name || CITIES[0].name; }
 export function sellTaxOf(s: State, key?: string) { const base = s.cityTax?.[key || s.city || 'limsa'] ?? 0.05; return Math.max(0, base - (s.skills.includes('tax') ? 0.02 : 0)); }
@@ -430,7 +429,8 @@ function endOfDay(s: State): boolean {
 
 /* ---------- 交易 ---------- */
 export function taxRate(_s?: State) { return BUY_TAX; }
-export function sellTaxRate(s: State) { return sellTaxOf(s); }
+/** 賣方稅：自動用當天稅率最低的城市（玩家不用自己搬雇員） */
+export function sellTaxRate(s: State) { return Math.min(...CITIES.map(c => sellTaxOf(s, c.key))); }
 export function impactOf(s: State, x: Stock, qty: number) {
   const k = s.skills.includes('whale') ? 0.4 : 0.8;
   return Math.min(0.3, k * x.sigma * Math.sqrt(qty / Math.max(0.5, x.vel)));

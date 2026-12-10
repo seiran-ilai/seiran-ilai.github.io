@@ -1,7 +1,7 @@
 import './style.css';
 import {
   newGame, step, canLearn, trade, quote, maxBuy, assets, learn, finalReport, fmt, stockOf, nextCheck,
-  marketIndex, marketIndexRef, State, Stock, placeOrder, cancelOrder, modifyOrder, addAlert, removeAlert, bookView, walkBook, maxMarketBuy, tickSize, limitRange, bestAsk, bestBid, sellable, maxBuyAt, openOrders, lockedQty, SECTORS, SECTOR_NAME, SKILLS, TICKS, DAYS, LIMIT, START_CASH, DIFFS, checksOf, tycoonOf, diffOf, Diff, taxRate, sellTaxRate, sellTaxOf, setCity, cityName, CITIES,
+  marketIndex, marketIndexRef, State, Stock, placeOrder, cancelOrder, modifyOrder, addAlert, removeAlert, bookView, walkBook, maxMarketBuy, tickSize, limitRange, bestAsk, bestBid, sellable, maxBuyAt, openOrders, lockedQty, SECTORS, SECTOR_NAME, SKILLS, TICKS, DAYS, LIMIT, START_CASH, DIFFS, checksOf, tycoonOf, diffOf, Diff, taxRate, sellTaxRate,
 } from '../engine/engine';
 
 const SAVE_KEY = 'aex-game-v01';
@@ -28,8 +28,7 @@ const GLOSSARY: Record<string, [string, string]> = {
   kline: ['K 線', '一根代表一天。紅色＝收盤比開盤高（漲），綠色＝收盤比開盤低（跌）。上下的細線是當天最高價和最低價。'],
   volume: ['成交量', '這段時間總共賣出幾個。量大代表很多人在買賣，你大量進出也比較不會推動價格。'],
   slip: ['滑價', '一次買太多，會把市場板上便宜的貨買光，只好越買越貴。冷門商品（成交量小）滑價特別嚴重。'],
-  tax: ['市場稅', '買方固定多付 5%。賣方也會被扣 0～5%，看雇員登記在哪個城市：三大主城永遠 5%，其他城市每天可能減到 3% 或 0%。一買一賣至少虧 5%，所以買了馬上賣一定虧。'],
-  city: ['雇員城市', '你的雇員登記在哪個城市，決定賣出時被扣多少稅。每天開盤會公布哪些城市減稅，記得把雇員搬過去（隨時可以換）。'],
+  tax: ['市場稅', '買方固定多付 5%。賣方也會被扣稅，遊戲會自動用當天稅率最低的城市計算（通常 3%，偶爾 0%）。一買一賣至少虧 5%，所以買了馬上賣一定虧。'],
   limitp: ['限價單', '指定價格掛單：買單是「最多願意花多少」，賣單是「最少要賣多少」。價格到了才會成交，沒到就一直掛著；收盤還沒成交會自動取消（當日有效 ROD）。'],
   mkt: ['市價單', '不指定價格，直接吃市場上現有的掛單，馬上成交。量大時會一路往上（或往下）吃，滑價比較嚴重。'],
   hold: ['圈存', '掛買單時，系統會先凍結「價格 × 數量 + 5% 稅」的現金，避免你重複花掉。成交後多的會退回，取消或到期也會全部退回。'],
@@ -321,7 +320,6 @@ function renderTrade() {
       <div class="form">
         <div class="ftabs"><button class="buy" data-side="buy">買進</button><button class="sell" data-side="sell">賣出</button></div>
         <div class="frow"><label>委託</label><div class="seg"><span class="on">現股</span><span class="off" title="v0.6 開放">融資</span><span class="off" title="v0.6 開放">融券</span></div><span class="mut sm">${term('rod', '當日有效 ROD')}</span></div>
-        <div class="frow"><label>雇員</label><select id="city"></select><span class="mut sm" id="cityTax"></span></div>
         <div class="frow"><label>種類</label><div class="seg"><button data-ot="limit">${term('limitp', '限價')}</button><button data-ot="market">${term('mkt', '市價')}</button></div></div>
         <div class="frow" id="tifRow"><label>條件</label><div class="seg"><button data-tif="ROD">${term('rod', 'ROD')}</button><button data-tif="IOC">${term('ioc', 'IOC')}</button><button data-tif="FOK">${term('fok', 'FOK')}</button></div><span class="mut sm" id="tifHint"></span></div>
         <div class="frow" id="pxRow"><label>價格</label><div class="stepper"><button data-pstep="-1">−</button><input id="px" type="number" inputmode="numeric"><button data-pstep="1">＋</button></div>
@@ -346,12 +344,7 @@ function renderTrade() {
     $('px').addEventListener('change', () => { if (priceVal) setPrice(priceVal); renderTrade(); });
     $('bk').addEventListener('click', e => { const r = (e.target as HTMLElement).closest('[data-bp]') as HTMLElement | null; if (!r) return; ordType = 'limit'; setPrice(+r.dataset.bp!); renderTrade(); });
     $('go').onclick = doTrade;
-    $('city').addEventListener('change', e => send({ k: 'city', key: (e.target as HTMLSelectElement).value }));
   }
-  { const sl = $('city') as HTMLSelectElement; const opts = CITIES.map(c => `<option value="${c.key}">${c.name}（${Math.round(sellTaxOf(s, c.key) * 100)}%）</option>`).join('');
-    if (sl.dataset.sig !== opts) { sl.innerHTML = opts; sl.dataset.sig = opts; } if (document.activeElement !== sl) sl.value = s.city || 'limsa';
-    const best = Math.min(...CITIES.map(c => sellTaxOf(s, c.key))); const cur = sellTaxRate(s);
-    $('cityTax').innerHTML = `${term('city', '賣方稅')} <b class="${cur > best ? 'up' : ''}">${Math.round(cur * 100)}%</b>${cur > best ? `（今天最低 ${Math.round(best * 100)}%）` : ''}`; }
   if (priceFor !== sel) { priceFor = sel; priceTouched = false; }
   const modO = modId != null ? (s.orders || []).find(o => o.id === modId && o.status === 'open') : null;
   if (modId != null && (!modO || modO.sid !== sel || modO.side !== side)) modId = null;
@@ -422,7 +415,7 @@ function renderTrade() {
   $('tradeWarn').textContent = warns.join(' ');
 }
 /* ---------- 指令：主視窗直接執行，下單視窗轉給主視窗 ---------- */
-type Cmd = { k: 'order'; sid: number; side: 'buy' | 'sell'; type: 'limit' | 'market'; price: number; qty: number; tif?: 'ROD' | 'IOC' | 'FOK' } | { k: 'alert'; sid: number; dir: 'up' | 'down'; price: number } | { k: 'unalert'; id: number } | { k: 'cancel'; id: number } | { k: 'modify'; id: number; price: number; qty: number } | { k: 'city'; key: string } | { k: 'speed'; v: number } | { k: 'next' };
+type Cmd = { k: 'order'; sid: number; side: 'buy' | 'sell'; type: 'limit' | 'market'; price: number; qty: number; tif?: 'ROD' | 'IOC' | 'FOK' } | { k: 'alert'; sid: number; dir: 'up' | 'down'; price: number } | { k: 'unalert'; id: number } | { k: 'cancel'; id: number } | { k: 'modify'; id: number; price: number; qty: number } | { k: 'speed'; v: number } | { k: 'next' };
 function exec(c: Cmd): string {
   if (!S) return '';
   let msg = '';
@@ -431,7 +424,6 @@ function exec(c: Cmd): string {
   else if (c.k === 'unalert') { removeAlert(S, c.id); msg = '已刪除提醒'; }
   else if (c.k === 'modify') { const r = modifyOrder(S, c.id, c.price, c.qty); msg = r.msg; }
   else if (c.k === 'cancel') msg = cancelOrder(S, c.id) ? '已刪單，圈存的現金已退回' : '這筆委託已經成交或結束';
-  else if (c.k === 'city') { setCity(S, c.key); msg = `雇員搬到${cityName(S.city)}，賣方稅 ${Math.round(sellTaxRate(S) * 100)}%`; }
   else if (c.k === 'speed') { if (!S.over && $('modal').hidden) setSpeed(c.v); }
   else if (c.k === 'next') { if ($('modal').hidden) nextDay(); }
   save();
@@ -681,7 +673,7 @@ function showTitle() {
       <li>你有 <b>${fmt(START_CASH)}</b> 金幣，可以買賣 30 檔 FF14 物品（料理、藥水、素材、家具、裝備）。</li>
       <li>每週結算一次：第 7、14、21、30 天收盤時，總資產要達到目標，不然遊戲結束。目標依難度不同。</li>
       <li>價格每天最多漲跌 10%。新聞事件（莫古莫古活動、新配方、極神開放……）會讓價格大幅變動。</li>
-      <li>買方固定多付 5% 稅；賣出時依雇員所在城市再扣 0～5%（每天開盤公布減稅城市）。一次買太多會有滑價。把滑鼠移到<span class="term" data-term="slip">虛線底的名詞</span>上可以看解釋。</li>
+      <li>買方固定多付 5% 稅；賣出時再扣 0～3% 賣方稅（自動用當天最低的稅率）。一次買太多會有滑價。把滑鼠移到<span class="term" data-term="slip">虛線底的名詞</span>上可以看解釋。</li>
       <li>時間可以暫停、1×、2×、4×，或直接跳到隔天。事件發生時會自動暫停。</li>
     </ol>
     <label class="sm mut"><input type="checkbox" id="optConfirm" ${confirmOn ? 'checked' : ''}> 大額或價格離現價很遠的委託，送出前先確認</label>
