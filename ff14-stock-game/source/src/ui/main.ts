@@ -1,7 +1,7 @@
 import './style.css';
 import {
   newGame, step, trade, quote, maxBuy, assets, learn, finalReport, fmt, stockOf, nextCheck,
-  marketIndex, marketIndexRef, State, Stock, placeOrder, cancelOrder, tickSize, limitRange, bestAsk, bestBid, sellable, maxBuyAt, openOrders, lockedQty, SECTORS, SECTOR_NAME, SKILLS, TICKS, DAYS, CHECKS, LIMIT, START_CASH, TYCOON, taxRate, sellTaxRate, sellTaxOf, setCity, cityName, CITIES,
+  marketIndex, marketIndexRef, State, Stock, placeOrder, cancelOrder, modifyOrder, bookView, walkBook, maxMarketBuy, tickSize, limitRange, bestAsk, bestBid, sellable, maxBuyAt, openOrders, lockedQty, SECTORS, SECTOR_NAME, SKILLS, TICKS, DAYS, CHECKS, LIMIT, START_CASH, TYCOON, taxRate, sellTaxRate, sellTaxOf, setCity, cityName, CITIES,
 } from '../engine/engine';
 
 const SAVE_KEY = 'aex-game-v01';
@@ -190,7 +190,7 @@ function renderChart() {
   const L = 10, R = rem(5.4), T = rem(1), B = rem(1.6);
   g.font = `${rem(0.8)}px system-ui`; g.textBaseline = 'middle';
   if (chartMode === 'intra') {
-    $('chartHint').innerHTML = `一格＝1 小時，虛線是${term('ref')}，上下紅綠線是${term('limit')}`;
+    $('chartHint').innerHTML = `一格＝1 小時，虛線是${term('ref')}，上下紅綠線是${term('limit')}；<b class="up">B</b>／<b class="down">S</b> 是你的成交，橘色、青色虛線是你的掛單`;
     const lo = x.ref * (1 - LIMIT), hi = x.ref * (1 + LIMIT);
     const pts = x.intraday;
     const mn = Math.min(lo, ...pts), mx = Math.max(hi, ...pts);
@@ -206,6 +206,19 @@ function renderChart() {
     g.lineTo(X(pts.length - 1), h - B); g.lineTo(X(0), h - B); g.closePath(); g.fillStyle = grad; g.fill();
     g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(X(i), Y(p)) : g.moveTo(X(i), Y(p)))); g.strokeStyle = col; g.lineWidth = 2; g.stroke();
     g.fillStyle = col; g.beginPath(); g.arc(X(pts.length - 1), Y(last), 3.5, 0, 7); g.fill();
+    // 我的掛單（虛線）與今天的成交點
+    for (const o of openOrders(S!).filter(o => o.sid === x.id && o.price >= mn && o.price <= mx)) {
+      const c = o.side === 'buy' ? '#ff9f43' : '#4fd1a5'; g.strokeStyle = c; g.setLineDash([6, 4]); g.lineWidth = 1.2;
+      g.beginPath(); g.moveTo(L, Y(o.price)); g.lineTo(w - R, Y(o.price)); g.stroke(); g.setLineDash([]);
+      g.fillStyle = c; g.textAlign = 'left'; g.fillText(`掛${o.side === 'buy' ? '買' : '賣'} ${fmt(o.price)} ×${fmt(o.qty - o.filled)}`, L + 4, Y(o.price) - rem(0.6));
+    }
+    for (const tr of S!.trades.filter(tr => tr.day === S!.day && tr.id === x.id && tr.ix != null)) {
+      const px = X(Math.min(tr.ix!, TICKS)), py = Y(Math.min(mx, Math.max(mn, tr.price)));
+      const c = tr.side === 'buy' ? UP : DN; const r = rem(0.6);
+      g.fillStyle = c; g.strokeStyle = '#0d1117'; g.lineWidth = 2;
+      g.beginPath(); g.arc(px, py, r, 0, 7); g.fill(); g.stroke();
+      g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = `bold ${rem(0.65)}px system-ui`; g.fillText(tr.side === 'buy' ? 'B' : 'S', px, py + 0.5); g.font = `${rem(0.8)}px system-ui`;
+    }
     if (x.today.troll) { g.fillStyle = '#ff9f43'; g.textAlign = 'center'; g.fillText(`▲ 亂掛價成交 ${fmt(x.today.troll)}（10 倍，不是真的漲）`, (L + w - R) / 2, T + 6); }
   } else {
     $('chartHint').innerHTML = `每根是一天的${term('kline')}，下方柱子是${term('volume')}`;
@@ -229,11 +242,16 @@ function renderChart() {
       g.fillRect(X(i) - bw / 2, y1, bw, Math.max(1, y2 - y1));
       const vh = c.v / vmax * volH; g.globalAlpha = 0.6; g.fillRect(X(i) - bw / 2, h - B - vh, bw, vh); g.globalAlpha = 1;
       if (c.troll) { g.fillStyle = '#ff9f43'; g.textAlign = 'center'; g.fillText('▲', X(i), T + 4); }
+      const day = S!.day - (cs.length - 1 - i);
+      const tds = S!.trades.filter(tr => tr.day === day && tr.id === x.id);
+      if (tds.some(tr => tr.side === 'buy')) { g.fillStyle = UP; g.textAlign = 'center'; g.fillText('▲', X(i), Y(c.l) + rem(0.9)); }
+      if (tds.some(tr => tr.side === 'sell')) { g.fillStyle = DN; g.textAlign = 'center'; g.fillText('▼', X(i), Y(c.h) - rem(0.9)); }
     });
     const d0 = S!.day - cs.length + 1;
     g.fillStyle = MUT; g.textAlign = 'center';
     for (let i = cs.length - 1; i >= 0; i -= 7) g.fillText(d0 + i >= 0 ? `第${d0 + i + 1}天` : `開局前`, X(i), h - 8);
     g.fillStyle = '#e8b85c'; g.textAlign = 'left'; g.fillText('— 5 日均線', L + 4, T + 4);
+    g.fillStyle = UP; g.fillText('▲ 我買進', L + rem(6), T + 4); g.fillStyle = DN; g.fillText('▼ 我賣出', L + rem(11), T + 4);
   }
 }
 
@@ -241,23 +259,23 @@ function renderChart() {
 let qtyVal = '';
 let ordType: 'limit' | 'market' = 'limit';
 let priceVal = 0, priceTouched = false, priceFor = -1;
+let modId: number | null = null;   // 改單中的委託
 function hrand(a: number, b: number, c: number) { let h = (a * 374761393 + b * 668265263 + c * 2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
 function book(x: Stock) {
-  const s = S!, step = tickSize(x.p), base = Math.max(1, x.vel * 0.06);
-  const a0 = bestAsk(x), b0 = bestBid(x);
-  const mine = (p: number, side: string) => openOrders(s).filter(o => o.sid === x.id && o.side === side && o.price === p).reduce((n, o) => n + o.qty - o.filled, 0);
-  const ask: [number, number, number][] = [], bid: [number, number, number][] = [];
-  for (let i = 0; i < 5; i++) {
-    const ap = a0 + i * step, bp = Math.max(1, b0 - i * step);
-    const am = mine(ap, 'sell'), bm = mine(bp, 'buy');
-    ask.push([ap, Math.max(1, Math.round(base * (0.4 + hrand(x.id, s.day * 24 + s.tick, i) * 1.4) * (1 + i * 0.3))) + am, am]);
-    bid.push([bp, Math.max(1, Math.round(base * (0.4 + hrand(x.id, s.day * 24 + s.tick, i + 9) * 1.4) * (1 + i * 0.3))) + bm, bm]);
-  }
-  return { ask, bid };
+  const s = S!; const v = bookView(s, x.id, 5);
+  const mine = (p: number, sd: string) => openOrders(s).filter(o => o.sid === x.id && o.side === sd && o.price === p).reduce((n, o) => n + o.qty - o.filled, 0);
+  return { ask: v.ask.map(([p, q]) => { const m = mine(p, 'sell'); return [p, q + m, m] as [number, number, number]; }), bid: v.bid.map(([p, q]) => { const m = mine(p, 'buy'); return [p, q + m, m] as [number, number, number]; }) };
+}
+function setSide(v: 'buy' | 'sell') { if (side === v) return; side = v; modId = null; setQty(0); priceTouched = false; renderTrade(); }
+function startModify(o: any) {
+  sel = o.sid; side = o.side; ordType = 'limit'; priceFor = sel; modId = o.id;
+  if (REMOTE) (document.getElementById('paneStock') as HTMLSelectElement).value = String(sel);
+  render(); setPrice(o.price); setQty(o.qty - o.filled); render();
+  ($('px') as HTMLInputElement).focus();
 }
 function stepQty(m: number) { return m >= 5000 ? 100 : m >= 500 ? 10 : 1; }
-function defaultPrice(x: Stock) { return side === 'buy' ? bestAsk(x) : bestBid(x); }
-function maxQty() { const s = S!, x = stockOf(s, sel); return side === 'buy' ? (ordType === 'market' ? maxBuy(s, sel) : maxBuyAt(s, priceVal || defaultPrice(x))) : sellable(s, sel); }
+function defaultPrice(x: Stock) { return side === 'buy' ? bestAsk(x, S!) : bestBid(x, S!); }
+function maxQty() { const s = S!, x = stockOf(s, sel); return side === 'buy' ? (ordType === 'market' ? maxMarketBuy(s, sel) : maxBuyAt(s, priceVal || defaultPrice(x))) : sellable(s, sel); }
 function setQty(v: number) { qtyVal = v > 0 ? String(v) : ''; ($('qty') as HTMLInputElement).value = qtyVal; }
 function setPrice(v: number) { const x = stockOf(S!, sel); const { lo, hi, step } = limitRange(x); priceVal = Math.min(hi, Math.max(lo, Math.round(v / step) * step)); priceTouched = true; ($('px') as HTMLInputElement).value = String(priceVal); }
 function renderTrade() {
@@ -276,10 +294,12 @@ function renderTrade() {
         <div class="frow"><label>數量</label><div class="stepper"><button data-step="-1">−</button><input id="qty" type="number" min="1" step="1" inputmode="numeric" placeholder="0"><button data-step="1">＋</button></div>
           <div class="quick sm"><button data-q="0.25">1/4</button><button data-q="0.5">1/2</button><button data-q="1">全部</button></div><span id="qtyMax" class="mut sm"></span></div>
         <div class="preview" id="pv"></div>
+        <div id="modBar" class="modbar" hidden></div>
         <button class="go" id="go"></button><div id="tradeWarn" class="warn"></div>
+        <div class="keys mut">快捷鍵：<kbd>B</kbd> 買 <kbd>S</kbd> 賣 <kbd>M</kbd> 限價／市價 <kbd>↑</kbd><kbd>↓</kbd> 價格 <kbd>Shift</kbd>+<kbd>↑</kbd><kbd>↓</kbd> 數量 <kbd>Enter</kbd> 送出 <kbd>Esc</kbd> 清除</div>
       </div>
       <div class="ticks"><div class="bt">分時明細</div><div class="th"><span>時間</span><span>成交價</span><span>漲跌</span><span>量</span></div><div id="tk"></div></div>`;
-    box.querySelectorAll<HTMLElement>('[data-side]').forEach(b => (b.onclick = () => { side = b.dataset.side as any; setQty(0); priceTouched = false; renderTrade(); }));
+    box.querySelectorAll<HTMLElement>('[data-side]').forEach(b => (b.onclick = () => setSide(b.dataset.side as any)));
     box.querySelectorAll<HTMLElement>('[data-ot]').forEach(b => (b.onclick = e => { if ((e.target as HTMLElement).closest('[data-term]') && e.detail === 0) return; ordType = b.dataset.ot as any; renderTrade(); }));
     box.querySelectorAll<HTMLElement>('[data-q]').forEach(b => (b.onclick = () => { const v = Math.floor(maxQty() * +b.dataset.q!); setQty(v); if (!(v > 0)) toast(side === 'buy' ? '現金不夠買 1 個' : '沒有可以賣的數量'); renderTrade(); }));
     box.querySelectorAll<HTMLElement>('[data-step]').forEach(b => (b.onclick = () => { const m = maxQty(); setQty(Math.max(0, Math.min(m, Math.floor(+qtyVal || 0) + stepQty(m) * +b.dataset.step!))); renderTrade(); }));
@@ -297,6 +317,10 @@ function renderTrade() {
     const best = Math.min(...CITIES.map(c => sellTaxOf(s, c.key))); const cur = sellTaxRate(s);
     $('cityTax').innerHTML = `${term('city', '賣方稅')} <b class="${cur > best ? 'up' : ''}">${Math.round(cur * 100)}%</b>${cur > best ? `（今天最低 ${Math.round(best * 100)}%）` : ''}`; }
   if (priceFor !== sel) { priceFor = sel; priceTouched = false; }
+  const modO = modId != null ? (s.orders || []).find(o => o.id === modId && o.status === 'open') : null;
+  if (modId != null && (!modO || modO.sid !== sel || modO.side !== side)) modId = null;
+  const mb = $('modBar'); mb.hidden = !modO;
+  if (modO) mb.innerHTML = `改單中：${modO.side === 'buy' ? '買' : '賣'} ${esc(x.name)}，原本 ${fmt(modO.qty - modO.filled)} 個 @ ${fmt(modO.price)}。可以改價或減量。 <button data-modcancel>取消改單</button>`;
   if (!priceTouched) { priceVal = defaultPrice(x); const el = $('px') as HTMLInputElement; if (document.activeElement !== el) el.value = String(priceVal); }
   box.querySelectorAll<HTMLElement>('[data-side]').forEach(b => b.classList.toggle('on', b.dataset.side === side));
   box.querySelectorAll<HTMLElement>('[data-ot]').forEach(b => b.classList.toggle('on', b.dataset.ot === ordType));
@@ -313,36 +337,39 @@ function renderTrade() {
   for (let i = x.intraday.length - 1; i >= 1 && rows.length < 14; i--) { const p = x.intraday[i], d = p - x.intraday[i - 1]; rows.push(`<div class="tr"><span>${hhmm(i)}</span><span class="${cls(p - x.ref)}">${fmt(p)}</span><span class="${cls(d)}">${d > 0 ? '▲' : d < 0 ? '▼' : ''}${fmt(Math.abs(d))}</span><span>${fmt(iv[i] || 0)}</span></div>`); }
   $('tk').innerHTML = rows.join('') || '<div class="mut sm" style="padding:.5rem 0">開盤後才會有成交</div>';
   // 委託預估
-  const m = maxQty();
+  const m = modO ? modO.qty - modO.filled : maxQty();
   const lk = lockedQty(s, sel);
   $('qtyMax').textContent = side === 'buy' ? `最多 ${fmt(m)}` : `可賣 ${fmt(m)}${lk ? `（掛單中 ${fmt(lk)}）` : ''}`;
   const q = Math.floor(+qtyVal || 0);
   const go = $('go') as HTMLButtonElement;
   go.className = 'go ' + side;
-  go.textContent = `${ordType === 'market' ? '市價' : '限價'}${side === 'buy' ? '買進' : '賣出'}${q > 0 ? ' ' + fmt(q) + ' 個' : ''}${ordType === 'limit' && q > 0 ? ' @ ' + fmt(priceVal) : ''}`;
+  go.textContent = modO ? `確認改單：${fmt(+qtyVal || 0)} 個 @ ${fmt(priceVal)}` : `${ordType === 'market' ? '市價' : '限價'}${side === 'buy' ? '買進' : '賣出'}${q > 0 ? ' ' + fmt(q) + ' 個' : ''}${ordType === 'limit' && q > 0 ? ' @ ' + fmt(priceVal) : ''}`;
   const { lo, hi } = limitRange(x);
   const badPrice = ordType === 'limit' && (priceVal < lo || priceVal > hi);
   go.disabled = !(q > 0) || q > m || s.over || badPrice;
   const warns: string[] = [];
   if (q > 0) {
     if (ordType === 'market') {
-      const qt = quote(s, sel, side, q);
-      const h = s.holdings[sel]; const pnl = side === 'sell' && h ? qt.total - h.cost / h.qty * q : null;
-      $('pv').innerHTML = `<div><small>預估成交均價</small><b class="num">${fmt(qt.price)}</b></div>
-        <div><small>${term('slip')}</small><b class="num ${qt.impact > 0.03 ? 'up' : ''}">${(qt.impact * 100).toFixed(1)}%</b></div>
-        <div><small>${term('tax', `${side === 'buy' ? '買方稅' : '賣方稅'} ${Math.round((side === 'buy' ? taxRate(s) : sellTaxRate(s)) * 100)}%`)}</small><b class="num">${fmt(qt.tax)}</b></div>
-        <div><small>${side === 'buy' ? '應付金額' : '應收金額'}${pnl != null ? `（${pnl >= 0 ? '賺' : '賠'} ${fmt(Math.abs(pnl))}）` : ''}</small><b class="num ${pnl != null ? cls(pnl) : ''}">${fmt(qt.total)}</b></div>`;
-      if (qt.impact > 0.05) warns.push(`市價一次${side === 'buy' ? '買' : '賣'}這麼多，會一路吃掉好幾檔掛單，價格被你推${side === 'buy' ? '高' : '低'} ${(qt.impact * 100).toFixed(0)}%。改用限價單可以控制價格。`);
+      const wk = walkBook(s, sel, side, q, undefined, side === 'buy' ? s.cash : undefined);
+      const tax = wk.gross * (side === 'buy' ? taxRate(s) : sellTaxRate(s)); const total = side === 'buy' ? wk.gross + tax : wk.gross - tax;
+      const h = s.holdings[sel]; const pnl = side === 'sell' && h && wk.filled ? total - h.cost / h.qty * wk.filled : null;
+      $('pv').innerHTML = `<div><small>預估成交均價（吃 ${wk.levels} 檔）</small><b class="num">${fmt(wk.avg)}</b></div>
+        <div><small>${term('slip')}・最後一檔</small><b class="num ${wk.slip > 0.03 ? 'up' : ''}">${(wk.slip * 100).toFixed(1)}%・${fmt(wk.last)}</b></div>
+        <div><small>${term('tax', `${side === 'buy' ? '買方稅' : '賣方稅'} ${Math.round((side === 'buy' ? taxRate(s) : sellTaxRate(s)) * 100)}%`)}</small><b class="num">${fmt(tax)}</b></div>
+        <div><small>${side === 'buy' ? '應付金額' : '應收金額'}${pnl != null ? `（${pnl >= 0 ? '賺' : '賠'} ${fmt(Math.abs(pnl))}）` : ''}</small><b class="num ${pnl != null ? cls(pnl) : ''}">${fmt(total)}</b></div>`;
+      if (wk.filled < q) warns.push(`只能成交 ${fmt(wk.filled)} 個：${side === 'buy' ? '現金不夠或漲停價以下沒有賣單' : '跌停價以上沒有買單'}，剩下的會自動取消。`);
+      if (wk.slip > 0.03) warns.push(`市價一次${side === 'buy' ? '買' : '賣'}這麼多，會吃掉 ${wk.levels} 檔掛單，最後一檔是 ${fmt(wk.last)}。改用限價單可以控制價格。`);
     } else {
       const gross = priceVal * q, tax = gross * (side === 'buy' ? taxRate(s) : sellTaxRate(s));
-      const ask = bestAsk(x), bid = bestBid(x);
+      const ask = bestAsk(x, s), bid = bestBid(x, s);
       const instant = side === 'buy' ? priceVal >= ask : priceVal <= bid;
+      const wk = instant ? walkBook(s, sel, side, q, priceVal) : null;
       $('pv').innerHTML = `<div><small>委託金額</small><b class="num">${fmt(gross)}</b></div>
         <div><small>${term('tax', `${side === 'buy' ? '買方稅' : '賣方稅'} ${Math.round((side === 'buy' ? taxRate(s) : sellTaxRate(s)) * 100)}%`)}</small><b class="num">${fmt(tax)}</b></div>
         <div><small>${side === 'buy' ? term('hold', '圈存金額') : '成交後實收'}</small><b class="num">${fmt(side === 'buy' ? gross + tax : gross - tax)}</b></div>
-        <div><small>${term('match', '預計')}</small><b class="${instant ? 'up' : ''}">${instant ? '會馬上成交' : '掛單等待'}</b></div>`;
+        <div><small>${term('match', '預計')}</small><b class="${instant ? 'up' : ''}">${instant ? (wk!.filled >= q ? `馬上成交（吃 ${wk!.levels} 檔）` : `先成交 ${fmt(wk!.filled)}，其餘掛單`) : '掛單等待'}</b></div>`;
       if (!instant) warns.push(side === 'buy' ? `你的買價比目前最便宜的賣價 ${fmt(ask)} 低，要等價格跌到 ${fmt(priceVal)} 才會成交。` : `你的賣價比目前最高的買價 ${fmt(bid)} 高，要等價格漲到 ${fmt(priceVal)} 才會成交。`);
-      else if (side === 'buy' ? priceVal > ask * 1.02 : priceVal < bid * 0.98) warns.push(`掛價比現價${side === 'buy' ? '高' : '低'}很多，實際會從最好的價格開始成交，不會照你的掛價全額成交。`);
+      else if (wk && wk.levels > 1) warns.push(`會從 ${fmt(side === 'buy' ? ask : bid)} 開始一檔一檔成交，最多吃到你的限價 ${fmt(priceVal)}，均價約 ${fmt(wk.avg)}。`);
     }
     if (q > m) warns.push(side === 'buy' ? '現金不夠。' : '可賣數量不夠。');
   } else { $('pv').innerHTML = `<div class="full mut">${ordType === 'limit' ? `設定價格和數量。${term('match', '價格到了才會成交')}，買單會先${term('hold', '圈存')}現金。` : `市價單會馬上成交，但可能有${term('slip')}。`}</div>`; }
@@ -350,11 +377,12 @@ function renderTrade() {
   $('tradeWarn').textContent = warns.join(' ');
 }
 /* ---------- 指令：主視窗直接執行，下單視窗轉給主視窗 ---------- */
-type Cmd = { k: 'order'; sid: number; side: 'buy' | 'sell'; type: 'limit' | 'market'; price: number; qty: number } | { k: 'cancel'; id: number } | { k: 'city'; key: string } | { k: 'speed'; v: number } | { k: 'next' };
+type Cmd = { k: 'order'; sid: number; side: 'buy' | 'sell'; type: 'limit' | 'market'; price: number; qty: number } | { k: 'cancel'; id: number } | { k: 'modify'; id: number; price: number; qty: number } | { k: 'city'; key: string } | { k: 'speed'; v: number } | { k: 'next' };
 function exec(c: Cmd): string {
   if (!S) return '';
   let msg = '';
   if (c.k === 'order') { const r = placeOrder(S, c.sid, c.side, c.type, c.price, c.qty); msg = (!r.ok || !r.order || (r.order.status === 'open' && r.order.filled === 0)) ? r.msg : ''; }
+  else if (c.k === 'modify') { const r = modifyOrder(S, c.id, c.price, c.qty); msg = r.msg; }
   else if (c.k === 'cancel') msg = cancelOrder(S, c.id) ? '已刪單，圈存的現金已退回' : '這筆委託已經成交或結束';
   else if (c.k === 'city') { setCity(S, c.key); msg = `雇員搬到${cityName(S.city)}，賣方稅 ${Math.round(sellTaxRate(S) * 100)}%`; }
   else if (c.k === 'speed') { if (!S.over && $('modal').hidden) setSpeed(c.v); }
@@ -404,7 +432,9 @@ function fillPanePicker() {
 }
 
 function doTrade() {
-  send({ k: 'order', sid: sel, side, type: ordType, price: priceVal, qty: Math.floor(+qtyVal) });
+  const go = $('go') as HTMLButtonElement; if (go.disabled) return;
+  if (modId != null) { send({ k: 'modify', id: modId, price: priceVal, qty: Math.floor(+qtyVal) }); modId = null; }
+  else send({ k: 'order', sid: sel, side, type: ordType, price: priceVal, qty: Math.floor(+qtyVal) });
   setQty(0); render();
 }
 function drainNotes() { if (REMOTE) return; const n = S?.notes; if (n && n.length) { toast(n[n.length - 1] + (n.length > 1 ? `（另有 ${n.length - 1} 筆）` : '')); bc?.postMessage({ type: 'notes', notes: n }); S!.notes = []; } }
@@ -412,7 +442,7 @@ function renderOrders() {
   const s = S!; const today = (s.orders || []).filter(o => o.day === s.day).slice().reverse();
   const open = today.filter(o => o.status === 'open'), done = today.filter(o => o.status !== 'open').slice(0, 6);
   const ST: Record<string, string> = { filled: '全部成交', cancelled: '已刪單', expired: '已到期' };
-  const row = (o: any) => { const x = stockOf(s, o.sid); return `<div class="ord ${o.side}"><div><b class="${o.side === 'buy' ? 'up' : 'down'}">${o.side === 'buy' ? '買' : '賣'}</b> ${esc(x.name)}<br><span class="mut">${o.type === 'market' ? '市價' : '限價 ' + fmt(o.price)} · ${fmt(o.filled)}／${fmt(o.qty)}</span></div>${o.status === 'open' ? `<button data-cancel="${o.id}">刪單</button>` : `<span class="mut sm">${ST[o.status]}</span>`}</div>`; };
+  const row = (o: any) => { const x = stockOf(s, o.sid); return `<div class="ord ${o.side}"><div><b class="${o.side === 'buy' ? 'up' : 'down'}">${o.side === 'buy' ? '買' : '賣'}</b> ${esc(x.name)}<br><span class="mut">${o.type === 'market' ? '市價' : '限價 ' + fmt(o.price)} · ${fmt(o.filled)}／${fmt(o.qty)}</span></div>${o.status === 'open' ? `<span class="obtn">${o.type === 'limit' ? `<button data-mod="${o.id}">改單</button>` : ''}<button data-cancel="${o.id}">刪單</button></span>` : `<span class="mut sm">${ST[o.status]}</span>`}</div>`; };
   $('orders').innerHTML = (open.length ? open.map(row).join('') : '<div class="empty">沒有掛單中的委託</div>') + (done.length ? `<div class="sub mut">今日已結束</div>${done.map(row).join('')}` : '');
 }
 function renderHoldings() {
@@ -551,6 +581,9 @@ document.addEventListener('click', e => {
   if (el.closest('[data-close]')) { if (S?.over) { $('modal').hidden = true; render(); } else closeModal(); return; }
   if (el.closest('[data-new]')) { startNew(); return; }
   if (el.closest('[data-continue]')) { cont(); return; }
+  const mo = el.closest('[data-mod]') as HTMLElement | null;
+  if (mo && S) { const o = (S.orders || []).find(z => z.id === +mo.dataset.mod!); if (o) startModify(o); return; }
+  if (el.closest('[data-modcancel]')) { modId = null; setQty(0); priceTouched = false; render(); return; }
   const cb = el.closest('[data-cancel]') as HTMLElement | null;
   if (cb && S) { send({ k: 'cancel', id: +cb.dataset.cancel! }); return; }
   const ln = el.closest('[data-learn]') as HTMLElement | null;
@@ -572,6 +605,27 @@ document.addEventListener('click', e => {
   if (ct) { chartMode = ct.dataset.c as any; document.querySelectorAll('.chartTabs button').forEach(b => b.classList.toggle('on', b === ct)); render(); return; }
   if (el.closest('#skillBtn') && S) { setSpeed(0); modal(`<h2>技能</h2><p class="mut">每過一週結算會得到 1 個技能點。</p>${skillHtml()}<div class="btns"><button class="primary" data-close>關閉</button></div>`); return; }
   if (el.closest('#menuBtn')) { showTitle(); return; }
+});
+// 下單快捷鍵（在價格、數量欄位裡也能用 Enter／Esc／方向鍵）
+document.addEventListener('keydown', e => {
+  if (!S || S.over || !$('modal').hidden) return;
+  const tgt = e.target as HTMLElement; const id = tgt.id;
+  const inForm = id === 'qty' || id === 'px';
+  if (tgt.tagName === 'SELECT' || (tgt.tagName === 'INPUT' && !inForm)) return;
+  const x = stockOf(S, sel);
+  if (e.key === 'Enter') { e.preventDefault(); doTrade(); return; }
+  if (e.key === 'Escape') { modId = null; setQty(0); priceTouched = false; (tgt as HTMLElement).blur?.(); render(); return; }
+  if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+    const dir = e.key === 'ArrowUp' ? 1 : -1; e.preventDefault();
+    if (e.shiftKey || id === 'qty') { const m = maxQty(); setQty(Math.max(0, Math.min(m, Math.floor(+qtyVal || 0) + stepQty(m) * dir))); }
+    else if (ordType === 'limit') setPrice((priceVal || defaultPrice(x)) + limitRange(x).step * dir);
+    renderTrade(); return;
+  }
+  if (inForm || e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === 'b') { setSide('buy'); ($('qty') as HTMLInputElement).focus(); }
+  else if (k === 's') { setSide('sell'); ($('qty') as HTMLInputElement).focus(); }
+  else if (k === 'm') { ordType = ordType === 'limit' ? 'market' : 'limit'; renderTrade(); }
 });
 document.addEventListener('keydown', e => {
   const tg = (e.target as HTMLElement).tagName;

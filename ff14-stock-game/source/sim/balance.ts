@@ -1,7 +1,7 @@
 import { newGame, step, trade, maxBuy, assets, learn, State, CITIES, sellTaxOf, setCity } from '../src/engine/engine';
 type Strat = (s: State) => void;
 const POS = ['recipe', 'primal', 'festival'];
-function runDay(s: State, f: Strat) { const d = s.day; setCity(s, CITIES.reduce((a, c) => (sellTaxOf(s, c.key) < sellTaxOf(s, a.key) ? c : a)).key); f(s); while (s.day === d && !s.over) { step(s); s.pending = []; } }
+function runDay(s: State, f: Strat) { const d = s.day; setCity(s, CITIES.reduce((a, c) => (sellTaxOf(s, c.key) < sellTaxOf(s, a.key) ? c : a)).key); if (s.tick === 0 && s.announcedDay !== d) { step(s); s.pending = []; } f(s); while (s.day === d && !s.over) { step(s); s.pending = []; } }
 function play(seed: number, f: Strat, skills: string[] = []) {
   const s = newGame(seed);
   let guard = 0;
@@ -11,7 +11,7 @@ function play(seed: number, f: Strat, skills: string[] = []) {
 const sellAll = (s: State, id: number) => { const h = s.holdings[id]; if (h) trade(s, id, 'sell', h.qty); };
 const S: Record<string, Strat> = {
   cash: () => {},
-  hold: s => { if (s.day === 0 && s.tick === 0 && !Object.keys(s.holdings).length) { const per = s.cash / s.stocks.length; for (const x of s.stocks) { const q = Math.floor(per / x.p / 1.06); if (q > 0) trade(s, x.id, 'buy', q); } } },
+  hold: s => { if (s.day === 0 && !Object.keys(s.holdings).length) { const per = s.cash / s.stocks.length; for (const x of s.stocks) { const q = Math.floor(per / x.p / 1.06); if (q > 0) trade(s, x.id, 'buy', q); } } },
   random: s => { const r = Math.random; if (r() < 0.5) { const x = s.stocks[Math.floor(r() * 30)]; const q = Math.floor(maxBuy(s, x.id) * 0.3); if (q > 0) trade(s, x.id, 'buy', q); } for (const id in s.holdings) if (r() < 0.3) sellAll(s, +id); },
   momentum: s => { for (const id in s.holdings) { const x = s.stocks.find(z => z.id === +id)!; if (x.p < x.hist[x.hist.length - 1].o) sellAll(s, +id); }
     const top = [...s.stocks].sort((a, b) => (b.p / b.hist[b.hist.length - 1].o) - (a.p / a.hist[a.hist.length - 1].o)).slice(0, 3);
