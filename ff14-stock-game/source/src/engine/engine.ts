@@ -5,12 +5,12 @@ export const TICKS = 24;          // 一天切成 24 小段
 export const DAYS = 30;           // 一局 30 天
 export const LIMIT = 0.10;        // 漲跌停 ±10%
 export const START_CASH = 1_000_000;
-export const TYCOON = 1_180_000;   // 最後資產達到這個數字＝大富豪結局
+export const TYCOON = 1_220_000;   // 最後資產達到這個數字＝大富豪結局
 export const CHECKS: { day: number; target: number }[] = [
-  { day: 7, target: 950_000 },
-  { day: 14, target: 975_000 },
-  { day: 21, target: 1_010_000 },
-  { day: 30, target: 1_050_000 },
+  { day: 7, target: 975_000 },
+  { day: 14, target: 1_000_000 },
+  { day: 21, target: 1_040_000 },
+  { day: 30, target: 1_090_000 },
 ];
 
 export const SECTORS = [
@@ -63,12 +63,14 @@ export interface Order {
   price: number; qty: number; filled: number; amount: number;
   status: 'open' | 'filled' | 'cancelled' | 'expired'; day: number; tick: number;
   reserve: number;   // 買單圈存的現金（含稅）
+  tif?: 'ROD' | 'IOC' | 'FOK';   // 委託條件
 }
 export interface GameEvent {
   id: number; type: string; day: number; targets: number[]; title: string; text: string; rumor: string;
 }
 export interface News { day: number; tick: number; kind: 'event' | 'rumor' | 'system' | 'trade' | 'troll'; text: string; ids?: number[] }
-export interface Trade { day: number; tick: number; id: number; side: 'buy' | 'sell'; qty: number; price: number; total: number; pnl?: number; ix?: number }
+export interface Trade { day: number; tick: number; id: number; side: 'buy' | 'sell'; qty: number; price: number; total: number; pnl?: number; ix?: number; ref?: number }
+export interface Alert { id: number; sid: number; dir: 'up' | 'down'; price: number; done: boolean }
 export interface Book { k: number; a0: number; b0: number; d: number; ta: number[]; tb: number[] }
 export interface Tape { day: number; tick: number; id: number; price: number; qty: number; troll?: boolean }
 
@@ -83,6 +85,8 @@ export interface State {
   pnlById: Record<number, number>;
   announcedDay?: number;  // 已經公告過事件的日子（公告當下先暫停，價格還沒動）
   orders?: Order[]; nextOrderId?: number; books?: Record<number, Book>;
+  alerts?: Alert[]; nextAlertId?: number;
+  idxIntra?: number[]; idxHist?: number[];   // 大盤指數：今天每小段、每天收盤
   city?: string; cityTax?: Record<string, number>;   // 雇員所在城市、今天各城市的賣方稅
   notes?: string[];     // 成交回報等小通知，畫面讀完清掉（不會暫停遊戲）
   pending: string[];   // 給畫面的通知（事件、週結算等），畫面讀完清掉
@@ -301,6 +305,17 @@ export function step(s: State): boolean {
   if (s.tape.length > 120) s.tape.splice(0, s.tape.length - 120);
   if (s.news.length > 300) s.news.splice(0, s.news.length - 300);
 
+  // 大盤指數走勢
+  (s.idxIntra ||= [marketIndexRef(s)]).push(marketIndex(s));
+  // 到價提醒
+  for (const al of s.alerts || []) if (!al.done) {
+    const x = byId(s, al.sid);
+    if (al.dir === 'up' ? x.p >= al.price : x.p <= al.price) {
+      al.done = true;
+      s.news.push({ day: d, tick: tk, kind: 'system', text: `【到價提醒】「${x.name}」${al.dir === 'up' ? '漲到' : '跌到'} ${fmt(x.p)}（你設定的是 ${al.dir === 'up' ? '≥' : '≤'} ${fmt(al.price)}）`, ids: [al.sid] });
+      s.pending.push('alert:' + al.id); pause = true;
+    }
+  }
   s.tick++;
   if (s.tick >= TICKS) pause = endOfDay(s) || pause;
   return pause;
@@ -328,6 +343,7 @@ function endOfDay(s: State): boolean {
   if (s.day < DAYS) rollCityTax(s);
   const a = assets(s);
   s.assetsHist.push(a);
+  (s.idxHist ||= []).push(marketIndex(s)); s.idxIntra = [marketIndex(s)];
   const chk = CHECKS.find(c => c.day === s.day);
   if (chk) {
     if (a < chk.target) {
@@ -392,7 +408,7 @@ export function trade(s: State, id: number, side: 'buy' | 'sell', qty: number): 
     x.p = Math.max(x.ref * (1 - LIMIT), x.p * (1 - q.impact * 0.5));
   }
   x.today.v += qty; x.today.h = Math.max(x.today.h, x.p); x.today.l = Math.min(x.today.l, x.p); x.today.c = x.p;
-  const t: Trade = { day: s.day, tick: s.tick, id, side, qty, price: q.price, total: q.total, pnl, ix: x.intraday.length - 1 };
+  const t: Trade = { day: s.day, tick: s.tick, id, side, qty, price: q.price, total: q.total, pnl, ix: x.intraday.length - 1, ref: x.ref };
   s.trades.push(t);
   return { ok: true, msg: `${side === 'buy' ? '買進' : '賣出'} ${x.name} ${fmt(qty)} 個，成交價約 ${fmt(q.price)}`, trade: t };
 }
@@ -471,12 +487,12 @@ function fillOrder(s: State, o: Order, q: number, price: number) {
     const rel = o.reserve * (q / remBefore);
     o.reserve -= rel; s.cash += rel - total;
     const h = s.holdings[o.sid] || { qty: 0, cost: 0 }; h.qty += q; h.cost += total; s.holdings[o.sid] = h;
-    s.trades.push({ day: s.day, tick: s.tick, id: o.sid, side: 'buy', qty: q, price, total, ix: x.intraday.length - 1 });
+    s.trades.push({ day: s.day, tick: s.tick, id: o.sid, side: 'buy', qty: q, price, total, ix: x.intraday.length - 1, ref: x.ref });
   } else {
     const h = s.holdings[o.sid]; const avg = h.cost / h.qty; const gross = price * q; const net = gross * (1 - sellTaxRate(s)); const pnl = net - avg * q;
     s.cash += net; h.qty -= q; h.cost -= avg * q; if (h.qty <= 0) delete s.holdings[o.sid];
     s.pnlById[o.sid] = (s.pnlById[o.sid] || 0) + pnl;
-    s.trades.push({ day: s.day, tick: s.tick, id: o.sid, side: 'sell', qty: q, price, total: net, pnl, ix: x.intraday.length - 1 });
+    s.trades.push({ day: s.day, tick: s.tick, id: o.sid, side: 'sell', qty: q, price, total: net, pnl, ix: x.intraday.length - 1, ref: x.ref });
   }
   o.filled += q; o.amount += price * q;
   if (o.filled >= o.qty) { o.status = 'filled'; if (o.side === 'buy') { s.cash += o.reserve; o.reserve = 0; } }
@@ -502,7 +518,7 @@ function matchResting(s: State, x: Stock, prevP: number, tickVol: number) {
     fillOrder(s, o, q, o.price);
   }
 }
-export function placeOrder(s: State, sid: number, side: 'buy' | 'sell', type: 'limit' | 'market', price: number, qty: number): { ok: boolean; msg: string; order?: Order } {
+export function placeOrder(s: State, sid: number, side: 'buy' | 'sell', type: 'limit' | 'market', price: number, qty: number, tif: 'ROD' | 'IOC' | 'FOK' = 'ROD'): { ok: boolean; msg: string; order?: Order } {
   if (s.over) return { ok: false, msg: '遊戲已結束' };
   s.orders ||= []; s.nextOrderId ||= 1;
   qty = Math.floor(qty);
@@ -524,9 +540,16 @@ export function placeOrder(s: State, sid: number, side: 'buy' | 'sell', type: 'l
   if (price < lo || price > hi) return { ok: false, msg: `價格要在跌停 ${fmt(lo)} 到漲停 ${fmt(hi)} 之間` };
   let reserve = 0;
   if (side === 'buy') { reserve = price * qty * (1 + taxRate(s)); if (reserve > s.cash + 1e-6) return { ok: false, msg: '現金不夠（掛買單要先圈存「價格 × 數量 + 5% 稅」）' }; s.cash -= reserve; }
-  const o: Order = { id: s.nextOrderId++, sid, side, type, price, qty, filled: 0, amount: 0, status: 'open', day: s.day, tick: s.tick, reserve };
+  if (tif === 'FOK' && walkBook(s, sid, side, qty, price).filled < qty) { if (side === 'buy') s.cash += reserve; return { ok: false, msg: `FOK：目前的掛單不夠你在 ${fmt(price)} 以${side === 'buy' ? '內買' : '上賣'}滿 ${fmt(qty)} 個，委託已取消（FOK 要嘛全部成交，要嘛全部取消）` }; }
+  const o: Order = { id: s.nextOrderId++, sid, side, type, price, qty, filled: 0, amount: 0, status: 'open', day: s.day, tick: s.tick, reserve, tif };
   s.orders.push(o);
   matchNow(s, o);
+  if (tif === 'IOC' && (o.status as string) === 'open') {
+    const left = o.qty - o.filled; o.status = 'cancelled'; s.cash += o.reserve; o.reserve = 0;
+    const m = o.filled ? `IOC：成交 ${fmt(o.filled)} 個，剩下 ${fmt(left)} 個已取消` : `IOC：沒有可以馬上成交的掛單，委託已取消`;
+    s.news.push({ day: s.day, tick: s.tick, kind: 'trade', text: m, ids: [sid] });
+    return { ok: true, msg: m, order: o };
+  }
   const msg = o.status === 'filled' ? '委託已全部成交' : o.filled > 0 ? `委託部分成交 ${fmt(o.filled)}／${fmt(o.qty)}，其餘繼續掛單` : `委託已送出：${side === 'buy' ? '買進' : '賣出'} ${fmt(qty)} 個 @ ${fmt(price)}，等價格到了才會成交`;
   return { ok: true, msg, order: o };
 }
@@ -552,6 +575,15 @@ export function modifyOrder(s: State, id: number, price: number, qty: number): {
   matchNow(s, o);
   return { ok: true, msg: (o.status as string) === 'filled' ? '改單後全部成交' : o.filled > f0 ? `改單後部分成交 ${fmt(o.filled - f0)} 個，其餘繼續掛單` : `改單完成：${fmt(qty)} 個 @ ${fmt(price)}` };
 }
+export function addAlert(s: State, sid: number, dir: 'up' | 'down', price: number) {
+  s.alerts ||= []; s.nextAlertId ||= 1;
+  const x = byId(s, sid);
+  if (!(price > 0)) return { ok: false, msg: '請輸入價格' };
+  if (dir === 'up' ? x.p >= price : x.p <= price) return { ok: false, msg: `現價 ${fmt(x.p)} 已經${dir === 'up' ? '高於' : '低於'}這個價格了` };
+  s.alerts.push({ id: s.nextAlertId++, sid, dir, price, done: false });
+  return { ok: true, msg: `已設定：「${x.name}」${dir === 'up' ? '漲到 ≥' : '跌到 ≤'} ${fmt(price)} 時提醒並暫停` };
+}
+export function removeAlert(s: State, id: number) { s.alerts = (s.alerts || []).filter(a => a.id !== id); }
 export function cancelOrder(s: State, id: number) {
   const o = (s.orders || []).find(z => z.id === id);
   if (!o || o.status !== 'open') return false;
@@ -594,7 +626,26 @@ export function finalReport(s: State) {
   if (s.stocks.some(x => x.hist.slice(-s.day).some(c => c.c >= c.o * 1.0999 || c.c <= c.o * 0.9001))) lessons.push('limit');
   if (mdd > 0.15) lessons.push('drawdown');
   lessons.push('ref');
-  return { assets: a, total, ret: a / START_CASH - 1, mdd, titles, best, worst, lessons: [...new Set(lessons)].slice(0, 3) };
+  // 交易檢討：每筆成交貼上標籤
+  const evs = s.events;
+  const review = s.trades.map(t => {
+    const tags: string[] = []; const ref = t.ref || t.price;
+    const ev = evs.find(e => e.targets.includes(t.id) && e.type !== 'troll' && t.day >= e.day - 1 && t.day <= e.day + 1);
+    if (t.side === 'buy') {
+      if (t.price >= ref * 1.08) tags.push('追高（買在漲停附近）');
+      if (ev && ['recipe', 'primal', 'festival'].includes(ev.type)) tags.push(t.day < ev.day ? '提前佈局 👍' : '消息公布後才追');
+      if (ev && ['moogle', 'undercut'].includes(ev.type) && t.day >= ev.day) tags.push('接刀（利空後買進）');
+    } else {
+      if (t.price <= ref * 0.92) tags.push('殺低（賣在跌停附近）');
+      if ((t.pnl || 0) < 0) tags.push('停損');
+      if ((t.pnl || 0) > 0) tags.push('獲利了結');
+      if (ev && ev.type === 'moogle' && t.day <= ev.day) tags.push('利空前出場 👍');
+    }
+    return { ...t, name: byId(s, t.id).name, tags };
+  });
+  const tagCount: Record<string, number> = {};
+  for (const r of review) for (const g of r.tags) tagCount[g] = (tagCount[g] || 0) + 1;
+  return { assets: a, total, ret: a / START_CASH - 1, mdd, titles, best, worst, lessons: [...new Set(lessons)].slice(0, 3), review, tagCount };
 }
 
 export function fmt(n: number, d = 0) {

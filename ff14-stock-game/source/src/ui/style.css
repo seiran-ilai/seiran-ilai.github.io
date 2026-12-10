@@ -203,3 +203,25 @@ body.pane.mainPaused:not(.mainGone) #paneBanner .paused{display:block;background
 .keys{font-size:.8rem;line-height:1.9}
 kbd{display:inline-block;border:1px solid var(--line);border-bottom-width:2px;border-radius:.25rem;padding:0 .3rem;font:inherit;font-size:.75rem;background:var(--panel2);color:var(--txt);margin:0 .1rem}
 @media (max-width:1100px){.keys{display:none}}
+
+/* 自選、提醒、教學、檢討 */
+.star{background:none;border:0;padding:0 .3rem 0 0;font-size:1.2rem;color:var(--mut);cursor:pointer}.star.on{color:var(--acc)}
+button.mini{padding:.1rem .5rem;font-size:.8rem;margin-left:.4rem}
+.tabs button i{font-style:normal;font-size:.8rem;margin-left:.2rem}
+#idxSpark{width:6.5rem;height:2.2rem}
+#tifRow.disabled .seg{opacity:.35;pointer-events:none}
+.trm{display:flex;flex-direction:column;gap:2px;padding:.1rem 0}
+.trm em{font-style:normal;font-size:.8rem;border-radius:.3rem;padding:0 .4rem;align-self:flex-start}
+.trm em.b{background:rgba(255,77,79,.18);color:var(--up)}.trm em.s{background:rgba(43,196,138,.18);color:var(--down)}
+#alPx,#alDir{background:var(--bg);color:var(--txt);border:1px solid var(--line);border-radius:.4rem;padding:.35rem .5rem;font:inherit;width:9rem}
+.alist{margin-top:.6rem}
+#coach{position:fixed;z-index:45;background:#1c2430;border:2px solid var(--acc);border-radius:.7rem;padding:.8rem 1rem;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+#coach[hidden]{display:none}
+#coach .ct{color:var(--acc);font-weight:700;font-size:.9rem}
+#coach p{margin:.4rem 0;line-height:1.6}
+#coach .btns{display:flex;gap:.5rem;justify-content:flex-end;align-items:center}
+.coach-hl{outline:3px solid var(--acc)!important;outline-offset:3px;border-radius:.4rem;position:relative;z-index:44}
+.review{font-size:.85rem;margin-top:.4rem}
+.review .rh,.review .rr{display:grid;grid-template-columns:6rem minmax(0,1.3fr) 2.2rem 7.5rem minmax(0,1.6fr);gap:.4rem;padding:.3rem 0;border-bottom:1px dashed #243040}
+.review .rh{color:var(--mut)}
+@media (max-width:700px){.review .rh,.review .rr{grid-template-columns:4.5rem 1fr 1.8rem 5.5rem;}.review .rh span:last-child,.review .rr span:last-child{grid-column:1/-1}#idxSpark{display:none}}

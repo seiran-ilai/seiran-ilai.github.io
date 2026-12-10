@@ -13,6 +13,7 @@
     <div class="paneOnly paneHead"><b id="paneLbl">下單視窗</b><select id="paneStock" title="切換股票"></select></div>
     <div class="clock"><b id="dayLbl">第 1 天</b> <span id="timeLbl">00:00</span></div>
     <div class="kv"><span>市場指數</span><b id="idx">—</b><i id="idxChg"></i></div>
+    <canvas id="idxSpark" title="大盤今天的走勢"></canvas>
     <div class="kv"><span>總資產</span><b id="assets">—</b></div>
     <div class="kv"><span>現金</span><b id="cash">—</b></div>
     <div class="goal"><div class="goalTxt" id="goalTxt">—</div><div class="bar"><div id="goalBar"></div></div></div>
@@ -53,6 +54,7 @@
 <div id="tip"></div>
 <div id="modal" hidden><div class="card" id="modalCard"></div></div>
 <div id="toast"></div>
+<div id="coach" hidden></div>
 <div id="paneBanner" class="paneOnly"><span class="gone">找不到主視窗：請先開著主視窗，下單才會生效</span><span class="paused">主視窗有事件或結算，遊戲暫停中</span></div>
 
 <script type="module" src="/src/ui/main.ts"></script>
