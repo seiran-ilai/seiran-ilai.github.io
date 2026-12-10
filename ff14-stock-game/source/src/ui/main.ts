@@ -1,7 +1,7 @@
 import './style.css';
 import {
   newGame, step, canLearn, trade, quote, maxBuy, assets, learn, finalReport, fmt, stockOf, nextCheck,
-  marketIndex, marketIndexRef, State, Stock, placeOrder, cancelOrder, modifyOrder, addAlert, removeAlert, bookView, walkBook, maxMarketBuy, tickSize, limitRange, bestAsk, bestBid, sellable, maxBuyAt, openOrders, lockedQty, SECTORS, SECTOR_NAME, SKILLS, TICKS, DAYS, CHECKS, LIMIT, START_CASH, TYCOON, taxRate, sellTaxRate, sellTaxOf, setCity, cityName, CITIES,
+  marketIndex, marketIndexRef, State, Stock, placeOrder, cancelOrder, modifyOrder, addAlert, removeAlert, bookView, walkBook, maxMarketBuy, tickSize, limitRange, bestAsk, bestBid, sellable, maxBuyAt, openOrders, lockedQty, SECTORS, SECTOR_NAME, SKILLS, TICKS, DAYS, LIMIT, START_CASH, DIFFS, checksOf, tycoonOf, diffOf, Diff, taxRate, sellTaxRate, sellTaxOf, setCity, cityName, CITIES,
 } from '../engine/engine';
 
 const SAVE_KEY = 'aex-game-v01';
@@ -144,7 +144,7 @@ function render() {
   const nc = nextCheck(s);
   if (nc) {
     const left = nc.day - s.day;
-    $('goalTxt').innerHTML = `第 ${nc.day} 天收盤要有 <b>${fmt(nc.target)}</b>（還剩 ${left} 天）`;
+    $('goalTxt').innerHTML = `<span class="dtag">${diffOf(s).name}</span> 第 ${nc.day} 天收盤要有 <b>${fmt(nc.target)}</b>（還剩 ${left} 天）`;
     const pct = Math.min(100, a / nc.target * 100);
     $('goalBar').style.width = pct + '%'; $('goalBar').classList.toggle('bad', a < nc.target);
   } else { $('goalTxt').textContent = '已完成所有結算'; $('goalBar').style.width = '100%'; }
@@ -603,8 +603,8 @@ const LESSONS: Record<string, string> = {
 function showEnd() {
   const s = S!; const rep = finalReport(s); setSpeed(0);
   const head = s.ending?.key === 'bankrupt' ? `<h1>💸 結算失敗</h1><p>第 ${s.ending.failedDay} 天收盤資產沒有達到目標。<b>回去採集吧……</b> 下次試試看等新聞出來再行動。</p>`
-    : s.ending?.key === 'tycoon' ? `<h1>👑 大富豪</h1><p>30 天後你的資產超過 ${fmt(TYCOON)}，成為艾奧傑亞市場板的傳說。</p>`
-      : `<h1>🎉 過關</h1><p>撐過 30 天的所有結算，你是合格的市場板商人。資產達到 ${fmt(TYCOON)} 可以解鎖大富豪結局。</p>`;
+    : s.ending?.key === 'tycoon' ? `<h1>👑 大富豪</h1><p>30 天後你的資產超過 ${fmt(tycoonOf(s))}，成為艾奧傑亞市場板的傳說。</p>`
+      : `<h1>🎉 過關</h1><p>撐過 30 天的所有結算，你是合格的市場板商人。資產達到 ${fmt(tycoonOf(s))} 可以解鎖大富豪結局。</p>`;
   const t = (x: any) => x ? `${esc(stockOf(s, x.id).name)}（第 ${x.day + 1} 天，${x.pnl >= 0 ? '賺' : '賠'} ${fmt(Math.abs(x.pnl))}）` : '還沒有賣出紀錄';
   modal(`${head}
     <div class="stats"><div><span>最後資產</span><b class="num ${cls(rep.ret)}">${fmt(rep.assets)}</b></div><div><span>報酬率</span><b class="${cls(rep.ret)}">${sign(rep.ret * 100, 1)}</b></div><div><span>最大回落</span><b>${(rep.mdd * 100).toFixed(1)}%</b></div></div>
@@ -620,11 +620,11 @@ function showEnd() {
 }
 function drawAssetChart(cv: HTMLCanvasElement, s: State) {
   const { g, w, h } = setupCanvas(cv); const v = s.assetsHist;
-  const lines = CHECKS.map(c => c.target);
+  const CK = checksOf(s); const lines = CK.map(c => c.target);
   const mn = Math.min(...v, ...lines) * 0.97, mx = Math.max(...v, ...lines) * 1.03;
   const X = (i: number) => 10 + i / DAYS * (w - 20), Y = (a: number) => 8 + (1 - (a - mn) / (mx - mn)) * (h - 16);
   g.setLineDash([3, 3]); g.strokeStyle = '#e8b85c88';
-  CHECKS.forEach((c, k) => { const x0 = k ? X(CHECKS[k - 1].day) : X(0); g.beginPath(); g.moveTo(x0, Y(c.target)); g.lineTo(X(c.day), Y(c.target)); g.stroke(); });
+  CK.forEach((c, k) => { const x0 = k ? X(CK[k - 1].day) : X(0); g.beginPath(); g.moveTo(x0, Y(c.target)); g.lineTo(X(c.day), Y(c.target)); g.stroke(); });
   g.setLineDash([]); g.strokeStyle = v[v.length - 1] >= START_CASH ? css('--up') : css('--down'); g.lineWidth = 2;
   g.beginPath(); v.forEach((a, i) => (i ? g.lineTo(X(i), Y(a)) : g.moveTo(X(i), Y(a)))); g.stroke();
 }
@@ -635,7 +635,7 @@ function downloadCard(rep: ReturnType<typeof finalReport>) {
   g.fillStyle = '#e8b85c'; g.font = 'bold 30px "Microsoft JhengHei",sans-serif'; g.fillText('艾奧傑亞炒股模擬 戰績', 36, 60);
   const end = s.ending?.key === 'bankrupt' ? `結算失敗（第 ${s.ending.failedDay} 天）` : s.ending?.key === 'tycoon' ? '大富豪' : '過關';
   g.fillStyle = '#e6edf3'; g.font = '22px "Microsoft JhengHei",sans-serif';
-  g.fillText(`結局：${end}`, 36, 110); g.fillText(`最後資產：${fmt(rep.assets)}（${sign(rep.ret * 100, 1)}）`, 36, 146);
+  g.fillText(`結局：${end}（${diffOf(s).name}）`, 36, 110); g.fillText(`最後資產：${fmt(rep.assets)}（${sign(rep.ret * 100, 1)}）`, 36, 146);
   g.fillText(`稱號：${rep.titles.map(t => t.name).join('、') || '—'}`, 36, 182);
   const sub = document.createElement('canvas'); sub.style.width = '728px'; sub.style.height = '210px'; document.body.appendChild(sub);
   drawAssetChart(sub, s); g.drawImage(sub, 36, 210, 728, 210); sub.remove();
@@ -666,13 +666,20 @@ function checkTut() {
   box.style.left = Math.max(10, Math.min(innerWidth - bw - 10, r.left)) + 'px'; box.style.top = top + 'px'; box.style.width = bw + 'px';
 }
 function endTut() { tutStep = -1; lsSet('aex-tut-done', '1'); $('coach').hidden = true; document.querySelectorAll('.coach-hl').forEach(e => e.classList.remove('coach-hl')); }
+function showDiff() {
+  const last = lsGet('aex-diff', 'normal');
+  modal(`<h2>選擇難度</h2><div class="diffs">${(Object.values(DIFFS)).map(d => `<button class="diff ${d.key === last ? 'last' : ''}" data-diff="${d.key}">
+    <b>${d.name}</b><span>${d.desc}</span>
+    <small>結算門檻：${d.checks.map(v => (v / 10000).toString() + ' 萬').join('／')}　大富豪：${(d.tycoon / 10000).toString()} 萬<br>假消息約 ${Math.round(d.fake * 100)}%　起始技能點 ${d.points}</small></button>`).join('')}</div>
+    <div class="btns"><button data-back>返回</button></div>`);
+}
 function showTitle() {
   setSpeed(0);
   const has = !!load();
   modal(`<div class="title-screen"><h1>艾奧傑亞炒股模擬</h1><p class="mut">v0.1 試玩版 · 把 FF14 市場板當成股市玩</p>
     <ol class="rules">
       <li>你有 <b>${fmt(START_CASH)}</b> 金幣，可以買賣 30 檔 FF14 物品（料理、藥水、素材、家具、裝備）。</li>
-      <li>每週結算一次：第 ${CHECKS.map(c => c.day).join('、')} 天收盤時，總資產要達到目標，不然遊戲結束。</li>
+      <li>每週結算一次：第 7、14、21、30 天收盤時，總資產要達到目標，不然遊戲結束。目標依難度不同。</li>
       <li>價格每天最多漲跌 10%。新聞事件（莫古莫古活動、新配方、極神開放……）會讓價格大幅變動。</li>
       <li>買方固定多付 5% 稅；賣出時依雇員所在城市再扣 0～5%（每天開盤公布減稅城市）。一次買太多會有滑價。把滑鼠移到<span class="term" data-term="slip">虛線底的名詞</span>上可以看解釋。</li>
       <li>時間可以暫停、1×、2×、4×，或直接跳到隔天。事件發生時會自動暫停。</li>
@@ -681,7 +688,7 @@ function showTitle() {
     <div class="btns"><button data-tut>新手教學</button>${has ? '<button data-continue>繼續上一局</button>' : ''}<button class="primary" data-new>開新的一局</button></div></div>`);
   $('optConfirm').addEventListener('change', e => { confirmOn = (e.target as HTMLInputElement).checked; lsSet('aex-confirm', confirmOn ? '1' : '0'); });
 }
-function startNew(withTut = !lsGet('aex-tut-done')) { S = newGame(); sel = S.stocks[0].id; queue.length = 0; listSig = ''; newsSig = ''; save(); $('modal').hidden = true; if (withTut) { tutStep = 0; setSpeed(0); } else setSpeed(1); render(); }
+function startNew(withTut = !lsGet('aex-tut-done'), diff: Diff = (lsGet('aex-diff', 'normal') as Diff)) { S = newGame(undefined, diff); sel = S.stocks[0].id; queue.length = 0; listSig = ''; newsSig = ''; save(); $('modal').hidden = true; if (withTut) { tutStep = 0; setSpeed(0); } else setSpeed(1); render(); }
 function cont() { S = load(); if (!S) return startNew(); sel = S.stocks[0].id; listSig = ''; newsSig = ''; $('modal').hidden = true; render(); if (S.over) showEnd(); else setSpeed(0); }
 
 /* ---------- 事件綁定 ---------- */
@@ -694,10 +701,13 @@ document.addEventListener('click', e => {
   const go = el.closest('[data-go]') as HTMLElement | null;
   if (go) { sel = +go.dataset.go!; $('modal').hidden = true; queue.length ? showNext() : (setSpeed(0), render()); return; }
   if (el.closest('[data-close]')) { if (S?.over) { $('modal').hidden = true; render(); } else closeModal(); return; }
-  if (el.closest('[data-new]')) { startNew(); return; }
-  if (el.closest('[data-tut]')) { startNew(true); return; }
+  if (el.closest('[data-new]')) { showDiff(); return; }
+  const dk = el.closest('[data-diff]') as HTMLElement | null;
+  if (dk) { lsSet('aex-diff', dk.dataset.diff!); startNew(undefined, dk.dataset.diff as Diff); return; }
+  if (el.closest('[data-tut]')) { startNew(true, 'easy'); return; }
   if (el.closest('[data-tut-next]')) { tutStep++; if (tutStep >= TUT.length) endTut(); render(); return; }
   if (el.closest('[data-tut-skip]')) { endTut(); setSpeed(1); return; }
+  if (el.closest('[data-back]')) { showTitle(); return; }
   if (el.closest('[data-dismiss]')) { $('modal').hidden = true; render(); return; }
   if (el.closest('[data-confirm-go]')) { confirmGo(); return; }
   if (el.closest('[data-star]') && S) { toggleWatch(sel); return; }

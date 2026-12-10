@@ -6,7 +6,7 @@ type Strat = (s: State) => void;
 const POS = ['recipe', 'primal', 'festival'];
 function runDay(s: State, f: Strat) { const d = s.day; setCity(s, CITIES.reduce((a, c) => (sellTaxOf(s, c.key) < sellTaxOf(s, a.key) ? c : a)).key); if (s.tick === 0 && s.announcedDay !== d) { step(s); s.pending = []; } f(s); while (s.day === d && !s.over) { step(s); s.pending = []; } }
 function play(seed: number, f: Strat, skills: string[] = []) {
-  const s = newGame(seed);
+  const s = newGame(seed, (process.argv[3] || 'normal') as any);
   let guard = 0;
   while (!s.over && guard++ < 1000) { for (const k of skills) if (s.skillPoints > 0 && !s.skills.includes(k)) learn(s, k); runDay(s, f); }
   return s;

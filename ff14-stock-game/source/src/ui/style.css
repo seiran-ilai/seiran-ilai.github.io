@@ -225,3 +225,16 @@ button.mini{padding:.1rem .5rem;font-size:.8rem;margin-left:.4rem}
 .review .rh,.review .rr{display:grid;grid-template-columns:6rem minmax(0,1.3fr) 2.2rem 7.5rem minmax(0,1.6fr);gap:.4rem;padding:.3rem 0;border-bottom:1px dashed #243040}
 .review .rh{color:var(--mut)}
 @media (max-width:700px){.review .rh,.review .rr{grid-template-columns:4.5rem 1fr 1.8rem 5.5rem;}.review .rh span:last-child,.review .rr span:last-child{grid-column:1/-1}#idxSpark{display:none}}
+
+/* 難度 */
+.dtag{font-size:.75rem;font-weight:700;color:#1a1300;background:var(--acc);border-radius:.6rem;padding:.05rem .5rem;vertical-align:middle}
+.diffs{display:grid;gap:.6rem}
+.diff{display:flex;flex-direction:column;align-items:flex-start;gap:.25rem;text-align:left;padding:.8rem 1rem;border-radius:.6rem}
+.diff b{font-size:1.15rem;color:var(--acc)}.diff span{line-height:1.5}.diff small{color:var(--mut);line-height:1.6}
+.diff.last{border-color:var(--acc)}
+
+.goal{min-width:0;overflow:hidden}.goalTxt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.diff:hover b{text-decoration:underline}
+.goal{flex:1 1 16rem;min-width:12rem}
+@media (max-width:1750px){.brand{display:none}.panes .mut{display:none}}
+@media (max-width:1400px){#idxSpark{display:none}.panes{display:none}}

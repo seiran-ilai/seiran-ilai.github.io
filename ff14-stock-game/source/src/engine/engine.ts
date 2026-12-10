@@ -5,13 +5,21 @@ export const TICKS = 24;          // 一天切成 24 小段
 export const DAYS = 30;           // 一局 30 天
 export const LIMIT = 0.10;        // 漲跌停 ±10%
 export const START_CASH = 1_000_000;
-export const TYCOON = 1_260_000;   // 最後資產達到這個數字＝大富豪結局
-export const CHECKS: { day: number; target: number }[] = [
-  { day: 7, target: 980_000 },
-  { day: 14, target: 1_020_000 },
-  { day: 21, target: 1_060_000 },
-  { day: 30, target: 1_110_000 },
-];
+export type Diff = 'easy' | 'normal' | 'hard';
+export interface DiffCfg { key: Diff; name: string; desc: string; checks: number[]; tycoon: number; fake: number; gap: number; vol: number; points: number; firstWeek: boolean }
+// 三種難度：結算門檻、假消息比例、開盤跳空上限、波動倍率、起始技能點、第一週保證利多
+export const DIFFS: Record<Diff, DiffCfg> = {
+  easy: { key: 'easy', name: '股市小白', desc: '門檻低、波動小、假消息少，起始 2 個技能點。適合第一次接觸股票的人。', checks: [970_000, 995_000, 1_025_000, 1_060_000], tycoon: 1_220_000, fake: 0.15, gap: 0.03, vol: 0.85, points: 2, firstWeek: true },
+  normal: { key: 'normal', name: '休閒炒股', desc: '標準規則。看新聞進出大約一半的人能過關。', checks: [980_000, 1_020_000, 1_060_000, 1_110_000], tycoon: 1_260_000, fake: 0.3, gap: 0.05, vol: 1, points: 1, firstWeek: true },
+  hard: { key: 'hard', name: '專業操盤手', desc: '門檻高、波動大、假消息多，消息一公布就可能直接漲停，第一週不保證有利多。', checks: [975_000, 1_005_000, 1_050_000, 1_120_000], tycoon: 1_300_000, fake: 0.4, gap: 0.1, vol: 1.2, points: 1, firstWeek: false },
+};
+export const CHECK_DAYS = [7, 14, 21, 30];
+export function diffOf(s: { diff?: Diff }) { return DIFFS[s.diff || 'normal']; }
+export function checksOf(s: { diff?: Diff }) { return CHECK_DAYS.map((day, i) => ({ day, target: diffOf(s).checks[i] })); }
+export function tycoonOf(s: { diff?: Diff }) { return diffOf(s).tycoon; }
+// 舊程式相容：標準難度的門檻
+export const TYCOON = DIFFS.normal.tycoon;
+export const CHECKS = checksOf({ diff: 'normal' });
 
 export const SECTORS = [
   { key: 'food', name: '料理股' },
@@ -86,6 +94,7 @@ export interface State {
   assetsHist: number[]; checksPassed: number[];
   pnlById: Record<number, number>;
   announcedDay?: number;  // 已經公告過事件的日子（公告當下先暫停，價格還沒動）
+  diff?: Diff;
   orders?: Order[]; nextOrderId?: number; books?: Record<number, Book>;
   alerts?: Alert[]; nextAlertId?: number;
   tips?: Tip[];   // 情報網的消息（約 3 成是假的）
@@ -110,10 +119,10 @@ const pickOne = <T>(s: State, a: T[]) => a[Math.floor(nextRand(s) * a.length)];
 const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 
 /* ---------- 開局 ---------- */
-export function newGame(seed = (Math.random() * 2 ** 31) | 0): State {
+export function newGame(seed = (Math.random() * 2 ** 31) | 0, diff: Diff = 'normal'): State {
   const s: State = {
     version: 1, seed, rng: seed, day: 0, tick: 0, over: false, ending: null,
-    cash: START_CASH, holdings: {}, skills: [], skillPoints: 1,
+    cash: START_CASH, holdings: {}, skills: [], skillPoints: DIFFS[diff].points, diff,
     stocks: [], events: [], news: [], trades: [], tape: [],
     assetsHist: [START_CASH], checksPassed: [], pnlById: {}, pending: [],
   };
@@ -144,7 +153,7 @@ export function newGame(seed = (Math.random() * 2 ** 31) | 0): State {
   });
   scheduleEvents(s);
   s.city = 'limsa'; rollCityTax(s);
-  s.news.push({ day: 0, tick: 0, kind: 'system', text: `開盤！你有 ${fmt(START_CASH)} 金幣。第 7 天收盤時資產要達到 ${fmt(CHECKS[0].target)}。` });
+  s.news.push({ day: 0, tick: 0, kind: 'system', text: `開盤！難度「${DIFFS[diff].name}」。你有 ${fmt(START_CASH)} 金幣，第 7 天收盤時資產要達到 ${fmt(checksOf(s)[0].target)}。` });
   return s;
 }
 
@@ -183,8 +192,8 @@ function scheduleEvents(s: State) {
   };
   // 第一週保證一個利多（第 2～4 天）
   const first = pickOne(s, ['recipe', 'primal', 'festival']);
-  place(first, 2, 4);
-  const count: Record<string, number> = { [first]: 1 };
+  const count: Record<string, number> = {};
+  if (diffOf(s).firstWeek) { place(first, 2, 4); count[first] = 1; }
   const plan = ['moogle', 'recipe', 'primal', 'festival', 'undercut', 'troll'];
   const extra = ['recipe', 'primal', 'festival', 'undercut', 'troll'];
   for (let k = 0; k < 3; k++) plan.push(pickOne(s, extra));
@@ -196,7 +205,7 @@ function scheduleEvents(s: State) {
   s.events.sort((a, b) => a.day - b.day);
   // 情報網的消息：每個真事件一則，另外混入約 3 成假消息（假消息不會發生，前一天也不會有價格異動）
   s.tips = s.events.filter(e => e.type !== 'troll').map(e => ({ id: e.id, eday: e.day, type: e.type, title: e.title, targets: e.targets, rumor: e.rumor, real: true }));
-  const nFake = Math.round(s.tips.length * 0.43);
+  const fr = diffOf(s).fake; const nFake = Math.round(s.tips.length * fr / (1 - fr));
   const evDays = new Set(s.events.map(e => e.day));
   for (let k = 0, tries = 0; k < nFake && tries < 60; tries++) {
     const day = 4 + Math.floor(nextRand(s) * 22);
@@ -280,7 +289,7 @@ export function assets(s: State): number {
   for (const id in s.holdings) v += s.holdings[id].qty * byId(s, +id).p;
   return v;
 }
-export function nextCheck(s: State) { return CHECKS.find(c => c.day > s.day) || null; }
+export function nextCheck(s: State) { return checksOf(s).find(c => c.day > s.day) || null; }
 
 /** 推進一小段（1/24 天）。回傳是否需要自動暫停。 */
 export function step(s: State): boolean {
@@ -310,7 +319,7 @@ export function step(s: State): boolean {
         if (ev.type !== 'troll') for (const id of ev.targets) {
           const x = byId(s, id); const m = eventEffect(ev, 0.5).mult;
           const before = x.p;
-          const want = x.p * clamp(Math.pow(m / Math.max(0.01, x.eventMult), 0.4), 0.95, 1.05);   // 開盤先跳 5% 以內，留空間給看到消息的人進場
+          const want = x.p * clamp(Math.pow(m / Math.max(0.01, x.eventMult), 0.4), 1 - diffOf(s).gap, 1 + diffOf(s).gap);   // 開盤先跳 5% 以內，留空間給看到消息的人進場
           x.p = clampLimit(x, want);
           x.eventMult *= x.p / before;
           x.today.o = x.p; x.today.h = Math.max(x.today.h, x.p); x.today.l = Math.min(x.today.l, x.p); x.today.c = x.p; x.intraday[0] = x.p;
@@ -334,7 +343,7 @@ export function step(s: State): boolean {
     // 隱藏走勢讓基準價慢慢漂移；同時很弱地拉回原始基準，避免一路漲到天上
     x.logBase += R.drift / TICKS + 0.04 / TICKS * (Math.log(x.anchor) - x.logBase);
     const target = x.logBase + Math.log(mult);
-    const sig = x.sigma * R.vol / Math.sqrt(TICKS);
+    const sig = x.sigma * R.vol * diffOf(s).vol / Math.sqrt(TICKS);
     let lp = Math.log(x.p) + Math.log(mult / prevMult);  // 事件直接推動價格（仍受漲跌停限制）
     const pull = x.kappa * 1.5 + (Math.abs(mult - 1) > 0.02 ? 2.5 : 0);  // 事件期間價格會積極追向新基準（常見連續漲停／跌停）
     lp += pull / TICKS * (target - lp) + sig * (0.3 * mkt + 0.4 * sec[x.sector] + 0.85 * gauss(s));
@@ -396,7 +405,7 @@ function endOfDay(s: State): boolean {
   const a = assets(s);
   s.assetsHist.push(a);
   (s.idxHist ||= []).push(marketIndex(s)); s.idxIntra = [marketIndex(s)];
-  const chk = CHECKS.find(c => c.day === s.day);
+  const chk = checksOf(s).find(c => c.day === s.day);
   if (chk) {
     if (a < chk.target) {
       s.over = true; s.ending = { key: 'bankrupt', failedDay: s.day };
@@ -405,7 +414,7 @@ function endOfDay(s: State): boolean {
     }
     s.checksPassed.push(s.day);
     if (s.day >= DAYS) {
-      s.over = true; s.ending = { key: a >= TYCOON ? 'tycoon' : 'clear' };
+      s.over = true; s.ending = { key: a >= tycoonOf(s) ? 'tycoon' : 'clear' };
       s.pending.push('over'); return true;
     }
     s.skillPoints++;
