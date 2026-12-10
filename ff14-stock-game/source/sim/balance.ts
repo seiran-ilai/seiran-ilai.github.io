@@ -1,7 +1,7 @@
-import { newGame, step, trade, maxBuy, assets, learn, State } from '../src/engine/engine';
+import { newGame, step, trade, maxBuy, assets, learn, State, CITIES, sellTaxOf, setCity } from '../src/engine/engine';
 type Strat = (s: State) => void;
 const POS = ['recipe', 'primal', 'festival'];
-function runDay(s: State, f: Strat) { const d = s.day; f(s); while (s.day === d && !s.over) { step(s); s.pending = []; } }
+function runDay(s: State, f: Strat) { const d = s.day; setCity(s, CITIES.reduce((a, c) => (sellTaxOf(s, c.key) < sellTaxOf(s, a.key) ? c : a)).key); f(s); while (s.day === d && !s.over) { step(s); s.pending = []; } }
 function play(seed: number, f: Strat, skills: string[] = []) {
   const s = newGame(seed);
   let guard = 0;

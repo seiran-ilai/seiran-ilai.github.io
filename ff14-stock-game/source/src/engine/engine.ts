@@ -5,12 +5,12 @@ export const TICKS = 24;          // 一天切成 24 小段
 export const DAYS = 30;           // 一局 30 天
 export const LIMIT = 0.10;        // 漲跌停 ±10%
 export const START_CASH = 1_000_000;
-export const TYCOON = 1_350_000;   // 最後資產達到這個數字＝大富豪結局
+export const TYCOON = 1_220_000;   // 最後資產達到這個數字＝大富豪結局
 export const CHECKS: { day: number; target: number }[] = [
-  { day: 7, target: 980_000 },
-  { day: 14, target: 1_050_000 },
-  { day: 21, target: 1_120_000 },
-  { day: 30, target: 1_180_000 },
+  { day: 7, target: 970_000 },
+  { day: 14, target: 1_010_000 },
+  { day: 21, target: 1_050_000 },
+  { day: 30, target: 1_090_000 },
 ];
 
 export const SECTORS = [
@@ -20,11 +20,23 @@ export const SECTORS = [
   { key: 'furniture', name: '家具股' },
   { key: 'gear', name: '裝備股' },
 ];
+// 雇員可以登記的城市。三大主城永遠 5%，其他城市每天可能減稅到 3% 或 0%（賣方稅）
+export const CITIES = [
+  { key: 'limsa', name: '利姆薩·羅敏薩', fixed: true },
+  { key: 'gridania', name: '格里達尼亞', fixed: true },
+  { key: 'uldah', name: '烏爾達哈', fixed: true },
+  { key: 'ishgard', name: '伊修加德', fixed: false },
+  { key: 'kugane', name: '黃金港', fixed: false },
+  { key: 'crystarium', name: '水晶都', fixed: false },
+  { key: 'sharlayan', name: '舊薩雷安', fixed: false },
+  { key: 'tuliyollal', name: '圖萊尤拉', fixed: false },
+];
+export const BUY_TAX = 0.05;
 export const SECTOR_NAME: Record<string, string> = Object.fromEntries(SECTORS.map(s => [s.key, s.name]));
 
 export const SKILLS = [
   { key: 'intel', name: '情報網', desc: '事件發生前 1 天先收到傳聞。' },
-  { key: 'tax', name: '稅務專家', desc: '買入稅從 5% 降到 3%。' },
+  { key: 'tax', name: '稅務專家', desc: '賣出稅再減 2%（最低 0%）。買方稅固定 5%，不受影響。' },
   { key: 'whale', name: '大戶手法', desc: '大量買賣時的滑價減半。' },
 ];
 
@@ -70,6 +82,7 @@ export interface State {
   pnlById: Record<number, number>;
   announcedDay?: number;  // 已經公告過事件的日子（公告當下先暫停，價格還沒動）
   orders?: Order[]; nextOrderId?: number;
+  city?: string; cityTax?: Record<string, number>;   // 雇員所在城市、今天各城市的賣方稅
   notes?: string[];     // 成交回報等小通知，畫面讀完清掉（不會暫停遊戲）
   pending: string[];   // 給畫面的通知（事件、週結算等），畫面讀完清掉
 }
@@ -122,12 +135,28 @@ export function newGame(seed = (Math.random() * 2 ** 31) | 0): State {
     return st;
   });
   scheduleEvents(s);
+  s.city = 'limsa'; rollCityTax(s);
   s.news.push({ day: 0, tick: 0, kind: 'system', text: `開盤！你有 ${fmt(START_CASH)} 金幣。第 7 天收盤時資產要達到 ${fmt(CHECKS[0].target)}。` });
   return s;
 }
 
 /* ---------- 事件 ---------- */
 const byId = (s: State, id: number) => s.stocks.find(x => x.id === id)!;
+function rollCityTax(s: State) {
+  const tax: Record<string, number> = {};
+  for (const c of CITIES) tax[c.key] = 0.05;
+  const open = CITIES.filter(c => !c.fixed);
+  // 每天 1～2 個城市減到 3%，約 12% 的日子其中一個是 0%
+  const n = 1 + (nextRand(s) < 0.5 ? 1 : 0);
+  const pool = [...open];
+  for (let i = 0; i < n; i++) { const c = pool.splice(Math.floor(nextRand(s) * pool.length), 1)[0]; tax[c.key] = 0.03; if (i === 0 && nextRand(s) < 0.12) tax[c.key] = 0; }
+  s.cityTax = tax;
+  const cut = CITIES.filter(c => tax[c.key] < 0.05).map(c => `${c.name} ${Math.round(tax[c.key] * 100)}%`).join('、');
+  s.news.push({ day: s.day, tick: 0, kind: 'system', text: `今日賣方稅：${cut} 減稅，其他城市 5%。雇員登記在減稅城市，賣出時被扣的稅比較少。` });
+}
+export function cityName(key?: string) { return CITIES.find(c => c.key === key)?.name || CITIES[0].name; }
+export function sellTaxOf(s: State, key?: string) { const base = s.cityTax?.[key || s.city || 'limsa'] ?? 0.05; return Math.max(0, base - (s.skills.includes('tax') ? 0.02 : 0)); }
+export function setCity(s: State, key: string) { if (CITIES.some(c => c.key === key)) s.city = key; }
 function scheduleEvents(s: State) {
     const used = new Set<number>();
   let eid = 1;
@@ -279,6 +308,7 @@ function endOfDay(s: State): boolean {
     if (nextRand(s) < 0.12) x.regime = pickOne(s, (['calm', 'up', 'down', 'wild'] as Regime[]).filter(r => r !== x.regime));
   }
   s.day++; s.tick = 0;
+  if (s.day < DAYS) rollCityTax(s);
   const a = assets(s);
   s.assetsHist.push(a);
   const chk = CHECKS.find(c => c.day === s.day);
@@ -305,7 +335,8 @@ function endOfDay(s: State): boolean {
 }
 
 /* ---------- 交易 ---------- */
-export function taxRate(s: State) { return s.skills.includes('tax') ? 0.03 : 0.05; }
+export function taxRate(_s?: State) { return BUY_TAX; }
+export function sellTaxRate(s: State) { return sellTaxOf(s); }
 export function impactOf(s: State, x: Stock, qty: number) {
   const k = s.skills.includes('whale') ? 0.4 : 0.8;
   return Math.min(0.3, k * x.sigma * Math.sqrt(qty / Math.max(0.5, x.vel)));
@@ -315,8 +346,8 @@ export function quote(s: State, id: number, side: 'buy' | 'sell', qty: number) {
   const imp = impactOf(s, x, qty);
   const price = side === 'buy' ? x.p * (1 + imp) : x.p * (1 - imp);
   const gross = price * qty;
-  const tax = side === 'buy' ? gross * taxRate(s) : 0;
-  return { qty, price, impact: imp, gross, tax, total: side === 'buy' ? gross + tax : gross };
+  const tax = gross * (side === 'buy' ? taxRate(s) : sellTaxRate(s));
+  return { qty, price, impact: imp, gross, tax, total: side === 'buy' ? gross + tax : gross - tax };
 }
 export function maxBuy(s: State, id: number) {
   let lo = 0, hi = Math.max(1, Math.floor(s.cash / byId(s, id).p) + 1);
@@ -368,10 +399,10 @@ function fillOrder(s: State, o: Order, q: number, price: number) {
     const h = s.holdings[o.sid] || { qty: 0, cost: 0 }; h.qty += q; h.cost += total; s.holdings[o.sid] = h;
     s.trades.push({ day: s.day, tick: s.tick, id: o.sid, side: 'buy', qty: q, price, total });
   } else {
-    const h = s.holdings[o.sid]; const avg = h.cost / h.qty; const gross = price * q; const pnl = gross - avg * q;
-    s.cash += gross; h.qty -= q; h.cost -= avg * q; if (h.qty <= 0) delete s.holdings[o.sid];
+    const h = s.holdings[o.sid]; const avg = h.cost / h.qty; const gross = price * q; const net = gross * (1 - sellTaxRate(s)); const pnl = net - avg * q;
+    s.cash += net; h.qty -= q; h.cost -= avg * q; if (h.qty <= 0) delete s.holdings[o.sid];
     s.pnlById[o.sid] = (s.pnlById[o.sid] || 0) + pnl;
-    s.trades.push({ day: s.day, tick: s.tick, id: o.sid, side: 'sell', qty: q, price, total: gross, pnl });
+    s.trades.push({ day: s.day, tick: s.tick, id: o.sid, side: 'sell', qty: q, price, total: net, pnl });
   }
   o.filled += q; o.amount += price * q;
   if (o.filled >= o.qty) { o.status = 'filled'; if (o.side === 'buy') { s.cash += o.reserve; o.reserve = 0; } }

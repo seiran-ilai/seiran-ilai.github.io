@@ -164,3 +164,5 @@ button:disabled{opacity:.4;cursor:not-allowed}
 ::-webkit-scrollbar-corner{background:transparent}
 input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 input[type=number]{-moz-appearance:textfield}
+
+#city{background:var(--bg);color:var(--txt);border:1px solid var(--line);border-radius:.4rem;padding:.3rem .5rem;font:inherit;font-size:.95rem}
