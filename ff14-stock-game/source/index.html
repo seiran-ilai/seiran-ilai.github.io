@@ -10,8 +10,10 @@
 <div id="app">
   <header id="top">
     <div class="brand">艾奧傑亞炒股模擬 <small>v0.1</small></div>
+    <div class="paneOnly paneHead"><b id="paneLbl">下單視窗</b><select id="paneStock" title="切換股票"></select></div>
     <div class="clock"><b id="dayLbl">第 1 天</b> <span id="timeLbl">00:00</span></div>
     <div class="kv"><span>市場指數</span><b id="idx">—</b><i id="idxChg"></i></div>
+    <canvas id="idxSpark" title="大盤今天的走勢"></canvas>
     <div class="kv"><span>總資產</span><b id="assets">—</b></div>
     <div class="kv"><span>現金</span><b id="cash">—</b></div>
     <div class="goal"><div class="goalTxt" id="goalTxt">—</div><div class="bar"><div id="goalBar"></div></div></div>
@@ -23,6 +25,7 @@
       <button data-s="next" title="直接跳到明天開盤">下一天 ⏭</button>
     </div>
     <div id="zoom" title="介面大小"><button data-z="-1">A−</button><button data-z="1">A＋</button></div>
+    <div class="panes mainOnly" title="開啟額外的下單視窗（最多 3 個），會算在同一局"><span class="mut sm">下單視窗</span><button data-pane="1">1</button><button data-pane="2">2</button><button data-pane="3">3</button></div>
     <button id="skillBtn" class="ghost">技能 <b id="sp"></b></button>
     <button id="menuBtn" class="ghost">選單</button>
   </header>
@@ -41,6 +44,7 @@
 
   <aside id="right">
     <section><h3>我的持股</h3><div id="holdings"></div></section>
+    <section><h3>委託回報</h3><div id="orders"></div></section>
     <section class="grow"><h3>新聞 <small>點新聞可以跳到相關股票</small></h3><div id="news"></div></section>
   </aside>
 
@@ -50,6 +54,8 @@
 <div id="tip"></div>
 <div id="modal" hidden><div class="card" id="modalCard"></div></div>
 <div id="toast"></div>
+<div id="coach" hidden></div>
+<div id="paneBanner" class="paneOnly"><span class="gone">找不到主視窗：請先開著主視窗，下單才會生效</span><span class="paused">主視窗有事件或結算，遊戲暫停中</span></div>
 
 <script type="module" src="/src/ui/main.ts"></script>
 </body>
