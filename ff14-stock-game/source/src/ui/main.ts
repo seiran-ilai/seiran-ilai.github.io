@@ -560,8 +560,8 @@ function showNext() {
     const ev = S.events.find(e => e.id === +k.slice(6))!;
     const chips = ev.targets.slice(0, 12).map(id => `<span class="chip" data-go="${id}">${esc(stockOf(S!, id).name)}</span>`).join('');
     const hint: Record<string, string> = {
-      moogle: '這種「供給變多」的消息通常是長期利空。已經持有的話，越早賣越好；想抄底要等跌勢停下來。',
-      recipe: '新需求出現時，價格常常連續漲停好幾天，之後會回落到比原本高一點的位置。',
+      moogle: '活動期間供給大增，價格會一路跌到大約剩 4 成；活動結束（約第 10 天）後供給停止，會慢慢回升到大約 7 成。持有的話越早賣越好；想抄底，等活動快結束再買。',
+      recipe: '新需求出現時，價格常常連續漲停好幾天，大約第 4、5 天見高點；之後採集的人變多，價格會慢慢回落到只比原本高一點。別追在最高點。',
       primal: '備戰需求是短期的，熱潮過後價格會慢慢回來。',
       festival: '節慶買氣只維持幾天。',
       undercut: '削價大約持續 4 天，之後賣家退場，第 5～10 天價格會慢慢回到原本水準。手上有貨可以先賣掉避開；想抄底就等第 4、5 天跌勢停下來再買。',

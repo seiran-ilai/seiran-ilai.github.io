@@ -44,8 +44,8 @@ type Regime = 'calm' | 'up' | 'down' | 'wild';
 export const REGIME_NAME: Record<Regime, string> = { calm: '穩定', up: '緩漲', down: '急跌', wild: '混亂' };
 const REGIME: Record<Regime, { drift: number; vol: number }> = {
   calm: { drift: 0, vol: 0.6 },
-  up: { drift: 0.015, vol: 1 },
-  down: { drift: -0.025, vol: 1.1 },
+  up: { drift: 0.02, vol: 1 },
+  down: { drift: -0.02, vol: 1.1 },
   wild: { drift: 0, vol: 1.8 },
 };
 
@@ -187,11 +187,11 @@ function makeEvent(s: State, id: number, type: string, day: number): GameEvent {
     case 'moogle': {
       const pool = s.stocks.filter(x => ['furniture', 'gear'].includes(x.sector)).sort((a, b) => b.anchor - a.anchor).slice(0, 6);
       const t = pickN(pool, 2);
-      return { id, type, day, targets: t, title: '莫古莫古大作戰', text: `莫古莫古活動公告：${names(t)} 將成為活動獎勵，免費就能拿到。價格預計大跌，而且回不去了。`, rumor: `聽說下一次莫古莫古活動會送出高價的家具或裝備……` };
+      return { id, type, day, targets: t, title: '莫古莫古大作戰', text: `莫古莫古活動公告：${names(t)} 將成為活動獎勵，免費就能拿到。活動期間（約 10 天）價格會大跌；活動結束後會慢慢回升一些，但回不到原本的價格。`, rumor: `聽說下一次莫古莫古活動會送出高價的家具或裝備……` };
     }
     case 'recipe': {
       const t = pickN(inSec(['material']), 2);
-      return { id, type, day, targets: t, title: '新版本：新配方', text: `新配方公開！${names(t)} 是新配方的材料，需求暴增。`, rumor: `有人在測試伺服器看到新配方，好像會用到素材……` };
+      return { id, type, day, targets: t, title: '新版本：新配方', text: `新配方公開！${names(t)} 是新配方的材料，需求暴增。之後採集的人變多，價格會慢慢回落。`, rumor: `有人在測試伺服器看到新配方，好像會用到素材……` };
     }
     case 'primal': {
       const t = inSec(['food', 'potion']).map(x => x.id);
@@ -217,8 +217,14 @@ function eventEffect(ev: GameEvent, t: number): { mult: number; vol: number } {
   // 消息公布前一天，知道內情的人先進場：價格先往事件方向走約 1/4，成交量放大
   if (t < 0) { if (ev.type === 'troll') return { mult: 1, vol: 1 }; const m = eventEffect(ev, 0.5).mult; return { mult: 1 + (m - 1) * 0.2 * (t + 1), vol: 1 + 0.6 * (t + 1) }; }
   switch (ev.type) {
-    case 'moogle': return { mult: 1 - 0.7 * Math.min(1, t / 2), vol: t < 3 ? 2.5 : 0.6 };
-    case 'recipe': { const peak = 2.0, settle = 1.3; const m = t < 1 ? 1 + (peak - 1) * t : settle + (peak - settle) * Math.pow(0.5, (t - 1) / 2); return { mult: m, vol: t < 4 ? 3 : 1.3 }; }
+    case 'moogle': {
+      // 活動期間（約 10 天）免費就拿得到，價格大跌；活動結束後供給停止，慢慢回升一部分（很多人已經拿到，回不到原價）
+      if (t < 2) return { mult: 1 - 0.6 * (t / 2), vol: 2.5 };
+      if (t < 10) return { mult: 0.4, vol: t < 3 ? 2.5 : 0.8 };
+      if (t < 18) { const k = (t - 10) / 8; return { mult: 0.4 + 0.3 * (1 - Math.cos(Math.PI * k)) / 2, vol: 1.3 }; }
+      return { mult: 0.7, vol: 1 };
+    }
+    case 'recipe': { const peak = 2.0, settle = 1.1; const m = t < 1 ? 1 + (peak - 1) * t : settle + (peak - settle) * Math.pow(0.5, (t - 1) / 3); return { mult: m, vol: t < 4 ? 3 : 1.3 }; } // 需求暴增後，採集的人變多，價格回落到只比原本高一點
     case 'primal': { const m = t < 1 ? 1 + 0.4 * t : t < 5 ? 1.4 : Math.max(1, 1.4 - 0.15 * (t - 5)); return { mult: m, vol: t < 5 ? 2 : 1 }; }
     case 'festival': return { mult: t < 4 ? 1.3 : Math.max(1, 1.3 - 0.1 * (t - 4)), vol: t < 4 ? 1.6 : 1 };
     case 'undercut': {
@@ -286,7 +292,7 @@ export function step(s: State): boolean {
     x.eventMult = mult; x.volMult = volm;
     const R = REGIME[x.regime];
     // 隱藏走勢讓基準價慢慢漂移；同時很弱地拉回原始基準，避免一路漲到天上
-    x.logBase += R.drift / TICKS + 0.02 / TICKS * (Math.log(x.anchor) - x.logBase);
+    x.logBase += R.drift / TICKS + 0.04 / TICKS * (Math.log(x.anchor) - x.logBase);
     const target = x.logBase + Math.log(mult);
     const sig = x.sigma * R.vol / Math.sqrt(TICKS);
     let lp = Math.log(x.p) + Math.log(mult / prevMult);  // 事件直接推動價格（仍受漲跌停限制）
