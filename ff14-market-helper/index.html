@@ -292,6 +292,18 @@ tr.run.hl td{background:var(--soft);box-shadow:inset 0 2px 0 var(--acc),inset 0 
 @media (prefers-color-scheme:dark){:root{--stale:#4d3f0f}}
 .pstale td.pr{background:var(--stale)}
 td.hprod{min-width:10em}
+#bpTxt{display:block;width:100%;box-sizing:border-box;min-height:150px;font:inherit;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+#bpPrev .mini2{margin:2px 2px 0 0}
+#bpPrev td{vertical-align:middle}
+.bpTabs{margin-bottom:10px}.bpTabs button{padding:6px 12px}
+#boPrev td{vertical-align:middle}#boPrev tr.lowc td{background:var(--stale)}
+#boPrev .ocrraw{font-size:12px;color:var(--mute);overflow-wrap:anywhere;max-width:12em}
+#boPrev select{max-width:100%;margin-top:4px}#boPrev .qsearch{margin-top:4px;max-width:260px}
+#boPrev .qsearch input{width:100%;box-sizing:border-box}
+.boImg{display:block;max-width:100%;max-height:180px;border:1px solid var(--line);border-radius:6px;margin-top:8px}
+.bosk{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:center;margin-top:8px}
+.srcs{max-width:100%}
+.srcs>*{max-width:100%;min-width:0;overflow-wrap:anywhere;white-space:normal}
 .status.warn{color:var(--hq)}
 </style>
 </head>
@@ -414,9 +426,12 @@ td.hprod{min-width:10em}
     <div class="qsearch"><input id="bSearch" placeholder="加入成品，例：烤乳酪莫雷特" autocomplete="off"><div class="sugg" id="bSugg"></div></div>
     <label class="inl">做<input id="bQty" type="number" min="1" value="1" style="width:70px">次</label>
     <button id="bAdd" disabled>＋ 加入</button>
+    <button class="mini2" id="bPasteBtn">📋 貼上素材清單</button>
+    <button class="mini2" id="bOcrBtn">🖼 貼上截圖</button>
   </div>
   <div class="status" id="bStatus"></div>
 </div>
+<div id="bPaste" class="card" hidden></div>
 <div id="bOut"></div>
 <div id="bHist"></div>
 </section>
@@ -1080,7 +1095,11 @@ function solve(id, need, ctx, stack, isRoot) {
 }
 // 同一素材在樹裡出現多次時合併需求，避免重複算到同一筆上架
 // 成品改成「直接買」：購物清單只列成品本身，不列材料
-const rootBuy = id => !RECIPES[id] || !!(S.P && S.P.rootBuy && S.P.rootBuy[id]);
+// BUYSET：購物清單裡標了 buy（貼上素材清單匯入的）的道具，一律直接買、不展開配方；只在 withB（套用清單資料）期間有值
+let BUYSET = null;
+const rootBuy = id => !RECIPES[id] || !!(S.P && S.P.rootBuy && S.P.rootBuy[id]) || !!(BUYSET && BUYSET.has(id));
+const pasteBuy = id => !!(RECIPES[id] && BUYSET && BUYSET.has(id)); // 貼上的素材：固定直接買，沒有「自己做」可切換
+const PASTE_NOTE = '這是「貼上素材清單」匯入的素材，固定直接買、不展開配方；想自己做的話，移除這項後用上面的搜尋加入成品。';
 function finalize(root, ctx) {
   const buy = {}, npc = {}, na = {}, crafts = [];
   const walk = n => {
@@ -1356,8 +1375,8 @@ function addGoBtn() {
   const n = Math.max(1, parseInt($('#qty').value) || 1), q = canHq(S.picked) ? S.prodQ.toUpperCase() : '';
   const it = typeof B !== 'undefined' && L().items.find(x => x.id === S.picked), unit = RECIPES[S.picked] ? `做 ${n} 次` : `買 ${n} 個`;
   if (it) {
-    const same = it.crafts === n && (!q || (it.q || S.prodQ) === S.prodQ);
-    return `<div class="addgo"><button class="primary bigbtn" data-addgo="${same ? 'go' : 'set'}">${same ? '前往購物清單' : `把清單改成${unit}${q ? `・${q}` : ''}`}</button><div class="dim">「${name(S.picked)}」已在「${esc(L().name)}」裡（目前${RECIPES[S.picked] ? `做 ${it.crafts} 次` : `買 ${it.crafts} 個`}${it.q ? `・${it.q.toUpperCase()}` : ''}）</div></div>`;
+    const same = !it.buy && it.crafts === n && (!q || (it.q || S.prodQ) === S.prodQ);
+    return `<div class="addgo"><button class="primary bigbtn" data-addgo="${same ? 'go' : 'set'}">${same ? '前往購物清單' : `把清單改成${unit}${q ? `・${q}` : ''}`}</button><div class="dim">「${name(S.picked)}」已在「${esc(L().name)}」裡（目前${RECIPES[S.picked] && !it.buy ? `做 ${it.crafts} 次` : `買 ${it.crafts} 個`}${it.q ? `・${it.q.toUpperCase()}` : ''}）</div></div>`;
   }
   return `<div class="addgo"><button class="primary bigbtn" data-addgo="1">＋ 加入購物清單開始採買</button><div class="dim">會把「${name(S.picked)}」${RECIPES[S.picked] ? `做 ${n} 次` : `${n} 個`}${q ? `・${q}` : ''}加進目前的購物清單，然後切到購物清單分頁</div></div>`;
 }
@@ -1371,7 +1390,7 @@ function calcNotes() {
   const G = S.legacy || {}, nb = Object.keys(G.bought || {}).length + Object.keys(G.npc || {}).length;
   if (nb && !G.moved) h += `<div class="card"><p style="margin:0">這個道具有 ${nb} 筆舊的已買紀錄（成本計算現在只做預覽，採買改在購物清單記錄）。 <button class="mini2" data-legmove="1">轉到購物清單</button> <button class="mini2" data-legdel="1">刪除</button></p></div>`;
   const inL = typeof B === 'undefined' ? [] : Object.entries(B.lists).filter(([, l]) => l.items.some(x => x.id === S.picked));
-  if (inL.length) h += `<div class="inlist">${inL.map(([k, l]) => { const it = l.items.find(x => x.id === S.picked); return `<span>在「${esc(l.name)}」中，${RECIPES[S.picked] ? `做 ${it.crafts} 次` : `買 ${it.crafts} 個`} <button class="link" data-golist="${esc(k)}">前往</button></span>`; }).join('')}</div>`;
+  if (inL.length) h += `<div class="inlist">${inL.map(([k, l]) => { const it = l.items.find(x => x.id === S.picked); return `<span>在「${esc(l.name)}」中，${RECIPES[S.picked] && !it.buy ? `做 ${it.crafts} 次` : `買 ${it.crafts} 個`} <button class="link" data-golist="${esc(k)}">前往</button></span>`; }).join('')}</div>`;
   return h;
 }
 // 查價時間超過 30 分鐘：價格欄標黃（.pstale），狀態列提示重新查價
@@ -1679,7 +1698,7 @@ function ownIn(id, need) {
 // 庫存面板（樹狀）：照配方一路展開到最底層，填了某一層的數量，底下「還要準備」會自動重算；
 // 不用再準備的列會變暗。水晶類不放進樹裡，改在最下面顯示合計。
 function stockRows(F) {
-  const roots = F.root ? [[F.root.id, F.root.need]] : F.roots.map(r => [r.it.id, r.made]);
+  const roots = F.root ? [[F.root.id, F.root.need]] : F.roots.filter(r => !r.it.buy).map(r => [r.it.id, r.made]); // 直接買的素材不展開
   const left = ownLeft(), bq = boughtQ(), rows = [], cry = {};
   Object.keys(bq).forEach(k => left[k] = (left[k] || 0) + bq[k]);
   const walk = (id, need, lv, stack) => {
@@ -1834,8 +1853,8 @@ function prodBuyBanner(F, tax) {
       return on ? `<span class="cmpo on">${t} <b>${fmt(v)}</b>・採用中${tag}</span>` : `<button class="cmpo" data-rbuy="${n.id}:${k === 'buy' ? 1 : 0}">${t} <b>${fmt(v)}</b>${tag}</button>`;
     };
     return `<div class="mrow ${rb ? 'isbuy' : ''}"><span class="nm">${ic(n.id)}${name(n.id)}</span>${cpBtn(n.id)} <span class="dim">× ${n.need}</span>
-      ${!RECIPES[n.id] ? `<span class="tag t-buy">只能買</span>${srcLine(n.id)}` : opt('craft', '用材料自己做', craft) + (buy == null ? `<span class="dim">市場上目前沒有 ${x ? x.q.toUpperCase() : ''} 成品可買</span>` : opt('buy', `直接買成品（${x.q.toUpperCase()}）`, buy))}
-      <div class="dim mnote">${!RECIPES[n.id] ? '不能製作，購物清單照最便宜的方式買（市場或 NPC 商店）；有軍票、兌換、採集等其他方式的會列在旁邊。' : rb ? `目前購物清單<b>只列成品</b>；要買材料自己做，按「用材料自己做」。${best === 'craft' ? '<span class="pos">（現在自己做比較便宜）</span>' : ''}` : `購物清單列的是<b>還要補的材料</b>（已扣掉「我有」的數量）。${best === 'buy' ? '<span class="neg">（現在直接買成品比較便宜）</span>' : ''}`}</div></div>`;
+      ${pasteBuy(n.id) ? `<span class="tag t-buy">直接買（貼上的素材）</span> <span class="dim">${buy == null ? '市場上目前沒有可買的' : `<b>${fmt(buy)}</b>`}</span>` : !RECIPES[n.id] ? `<span class="tag t-buy">只能買</span>${srcLine(n.id)}` : opt('craft', '用材料自己做', craft) + (buy == null ? `<span class="dim">市場上目前沒有 ${x ? x.q.toUpperCase() : ''} 成品可買</span>` : opt('buy', `直接買成品（${x.q.toUpperCase()}）`, buy))}
+      <div class="dim mnote">${pasteBuy(n.id) ? PASTE_NOTE : !RECIPES[n.id] ? '不能製作，購物清單照最便宜的方式買（市場或 NPC 商店）；有軍票、兌換、採集等其他方式的會列在旁邊。' : rb ? `目前購物清單<b>只列成品</b>；要買材料自己做，按「用材料自己做」。${best === 'craft' ? '<span class="pos">（現在自己做比較便宜）</span>' : ''}` : `購物清單列的是<b>還要補的材料</b>（已扣掉「我有」的數量）。${best === 'buy' ? '<span class="neg">（現在直接買成品比較便宜）</span>' : ''}`}</div></div>`;
   }).join('')}</div>`;
 }
 function shopTree(F, tax) {
@@ -1871,8 +1890,9 @@ function shopTree(F, tax) {
     if (!isRoot && (n.mode === 'buy' || n.mode === 'na') && (gathOf(n.id) || exchOf(n.id).length || (npcPrice(n.id) && DATA.vend[n.id]))) how += srcLine(n.id);
     const rb = isRoot && rootBuy(n.id);
     if (rb && !RECIPES[n.id]) how = `<span class="tag t-buy">只能買</span>${F.npcPlan.some(x => x.id === n.id) ? ' <span class="tag t-npc">NPC 比市場便宜</span>' : ''}${srcLine(n.id)}`;
+    else if (rb && pasteBuy(n.id)) how = `<span class="tag t-buy">直接買（貼上的素材）</span>${bmap[n.id] && bmap[n.id].mc && bmap[n.id].mc.have >= bmap[n.id].need ? ' <span class="tag t-npc">已買齊</span>' : ''}`;
     else if (rb) how = `<span class="tag t-buy">直接買成品</span>${bmap[n.id] && bmap[n.id].mc && bmap[n.id].mc.have >= bmap[n.id].need ? ' <span class="tag t-npc">已買齊</span>' : ''}`;
-    if (isRoot && pinfo[n.id] && RECIPES[n.id]) {
+    if (isRoot && pinfo[n.id] && RECIPES[n.id] && !pasteBuy(n.id)) {
       const x = pinfo[n.id];
       if (x.cost != null) how += `<div class="alts"><span class="dim">比較：</span>${[['0', '用材料自己做', n.cost], ['1', `直接買成品（${x.q.toUpperCase()}）`, x.cost]].map(([k, t, v]) => {
         const best = Math.min(n.cost, x.cost), tag = v === best ? ' <span class="tag t-npc">最划算</span>' : ` <span class="dim">貴 ${fmt(v - best)}</span>`;
@@ -1900,9 +1920,9 @@ function shopTree(F, tax) {
     if (S.ownOpen.has(n.id) && !formShown.has(n.id) && !isRoot) { formShown.add(n.id); rows += `<tr><td colspan="4" style="padding-left:${30 + lv * 22}px">${ownForm(n.id, n.need)}</td></tr>`; }
     if (lshown) { blockShown.add(n.id); rows += `<tr><td colspan="4" style="padding-left:${30 + lv * 22}px">${adopted ? '' : `<div class="dim">${name(n.id)} 目前不是用買的；在這裡勾選購買後會自動改成「市場買」。</div>`}${itemBlock(F, lb, tax, true)}</td></tr>`; }
     if (rb) { // 直接買成品：只列成品的上架，材料不列
-      rows += `<tr><td colspan="4" style="padding-left:30px">${bmap[n.id] && bmap[n.id].mc ? itemBlock(F, bmap[n.id], tax, true) : !RECIPES[n.id] ? srcFull(n.id) : `<span class="err">市場上目前沒有這個品質的成品</span>`}${RECIPES[n.id] ? '<div class="dim" style="margin-top:4px">材料已從購物清單移除；要改回自己做，按上面的「用材料自己做」。</div>' : ''}</td></tr>`;
-      // 材料仍然列在下面當參考：可以繼續填庫存、看上架，比較自己做划不划算
-      if (c) {
+      rows += `<tr><td colspan="4" style="padding-left:30px">${bmap[n.id] && bmap[n.id].mc ? itemBlock(F, bmap[n.id], tax, true) : !RECIPES[n.id] ? srcFull(n.id) : `<span class="err">市場上目前沒有這個品質的成品</span>`}${pasteBuy(n.id) ? `<div class="dim" style="margin-top:4px">${PASTE_NOTE}</div>` : RECIPES[n.id] ? '<div class="dim" style="margin-top:4px">材料已從購物清單移除；要改回自己做，按上面的「用材料自己做」。</div>' : ''}</td></tr>`;
+      // 材料仍然列在下面當參考：可以繼續填庫存、看上架，比較自己做划不划算（貼上的素材不列，避免和清單裡的原料混淆）
+      if (c && !pasteBuy(n.id)) {
         const x = pinfo[n.id], cheaper = x && x.cost != null && n.cost < x.cost;
         rows += `<tr class="st-alth"><td colspan="4" style="padding-left:30px">${cheaper ? `<span class="pos"><b>用材料自己做現在比較便宜</b>（${fmt(n.cost)}，比直接買省 ${fmt(x.cost - n.cost)}）</span> <button class="mini2" data-rbuy="${n.id}:0">改回自己做</button>　` : ''}<span class="dim">↓ 如果用材料自己做需要的東西（參考用，目前不在購物清單內；可以填「我有」、按「看市場上架」）：</span></td></tr>`;
         c.kids.forEach(k => walk(k, lv + 1, false));
@@ -2125,7 +2145,7 @@ $('#out').addEventListener('click', e => {
   const ag = e.target.closest('[data-addgo]');
   if (ag) {
     const m = ag.dataset.addgo, it = L().items.find(x => x.id === S.picked);
-    if (m === 'set' && it) { it.crafts = Math.max(1, parseInt($('#qty').value) || 1); if (canHq(S.picked)) it.q = S.prodQ; saveLists(); renderListSel(); batchFetch(false); }
+    if (m === 'set' && it) { delete it.buy; it.crafts = Math.max(1, parseInt($('#qty').value) || 1); if (canHq(S.picked)) it.q = S.prodQ; saveLists(); renderListSel(); batchFetch(false); }
     else if (m !== 'go') $('#addList').click();
     document.querySelector('.tabs [data-tab="batch"]').click(); return;
   }
@@ -2639,7 +2659,7 @@ async function batchFetch(force) {
   if (!items.length) { B.loading = false; $('#bGo').disabled = false; renderBatch(); return; }
   const scope = $('#scope').value;
   if (B.scope !== scope) { B.M = {}; B.A = {}; B.scope = scope; }
-  const ids = new Set(); items.forEach(it => collect(it.id, ids, new Set()));
+  const ids = new Set(); items.forEach(it => it.buy ? ids.add(it.id) : collect(it.id, ids, new Set())); // 直接買的素材只查它自己
   const need = [...ids].filter(id => marketable(id) && (force || !(id in B.M)));
   // 成品的近期成交均價（用來擋掉亂價上架），失敗不影響其他功能
   const rootsNeed = items.map(it => it.id).filter(id => marketable(id) && (force || !(id in B.A)));
@@ -2684,16 +2704,30 @@ function batchScopeChanged() { loadBP(); if (L().items.length) batchFetch(true);
 
 // 套用製作清單的資料來跑共用的計價函式
 function withB(fn) {
-  const k = { M: S.M, P: S.P, o: S.overrides, iv: S.itemView, picked: S.picked };
-  S.M = B.M; S.P = B.P; S.overrides = L().ovr || {}; S.itemView = B.itemView;
-  try { return fn(); } finally { S.M = k.M; S.P = k.P; S.overrides = k.o; S.itemView = k.iv; S.picked = k.picked; }
+  const k = { M: S.M, P: S.P, o: S.overrides, iv: S.itemView, picked: S.picked, bs: BUYSET };
+  S.M = B.M; S.P = B.P; S.overrides = L().ovr || {}; S.itemView = B.itemView; BUYSET = new Set(L().items.filter(x => x.buy).map(x => x.id));
+  try { return fn(); } finally { S.M = k.M; S.P = k.P; S.overrides = k.o; S.itemView = k.iv; S.picked = k.picked; BUYSET = k.bs; }
+}
+// 清單總表標題：自己做的成品和直接買的素材分開寫（數量單位不同，不合計）
+function rootSum(F) {
+  const pr = F.roots.filter(r => RECIPES[r.it.id] && !r.it.buy), nm = F.roots.length - pr.length;
+  return [pr.length ? `${pr.length} 種成品（共 ${pr.reduce((s, r) => s + r.made, 0)} 個）` : '', nm ? `${nm} 種素材` : ''].filter(Boolean).join('・') || '0 種成品';
+}
+// 清單總表：自己做和直接買成品比，哪個省、省多少。主要標籤用實際成本（扣掉「我有」、已買照實際價），
+// 旁邊淡字附不計「我有」的理想成本比較，兩者不同時才顯示
+function saveTag(r) {
+  if (!RECIPES[r.it.id] || r.buy || r.mkt == null) return '';
+  const word = (u, dim) => { const d = Math.round(r.mkt - u); return d > 0 ? (dim ? `自己做省 ${fmt(d)}` : `<span class="tag t-craft">自己做省 ${fmt(d)}</span>`) : d < 0 ? (dim ? `直接買省 ${fmt(-d)}` : `<span class="tag t-buy">直接買省 ${fmt(-d)}</span>`) : dim ? '差不多' : '<span class="dim">差不多</span>'; };
+  const main = r.unit < Infinity ? word(r.unit) : '', ideal = r.iunit < Infinity ? word(r.iunit, true) : '';
+  const same = r.unit < Infinity && r.iunit < Infinity && Math.round(r.mkt - r.unit) === Math.round(r.mkt - r.iunit);
+  return (main ? `<div>${main}</div>` : '') + (ideal && !same ? `<div class="dim">不計我有：${ideal}</div>` : '');
 }
 function batchPlan(ideal) {
   return withB(() => {
     if (ideal) S.P = { bought: {}, gone: B.P.gone, npc: {}, own: {}, bm: B.P.bm };
     const ctx = ctxOf(), tax = ctx.tax;
     const left = ownLeft();
-    const roots = L().items.map(it => { const made = it.crafts * yieldOf(it.id); return { it, made, root: solveOwned(it.id, made, ctx, new Set(), true, left) }; });
+    const roots = L().items.map(it => { const made = it.crafts * (it.buy ? 1 : yieldOf(it.id)) /* buy 項目的數量單位是「個」 */; return { it, made, root: solveOwned(it.id, made, ctx, new Set(), true, left) }; });
     const buy = {}, npc = {}, na = {}, crafts = [], usedBy = {};
     const walk = (n, rid, isRoot) => {
       if (n.mode === 'craft') { crafts.push(n); n.o.craft.kids.forEach(k => walk(k, rid, false)); return; }
@@ -2707,7 +2741,7 @@ function batchPlan(ideal) {
     crafted.forEach(r => walk(r.root, r.it.id, true));
     // 共用半成品合併計算：把所有成品的需求加總後再決定做幾次（例如兩個成品各要 1 個、一次產 3 個 → 只做 1 次），
     // 原料的購買量也跟著用合併後的次數算，不會多買。
-    const modeOf = {}, recOf = {}, rootIds = new Set(roots.map(r => r.it.id));
+    const modeOf = {}, recOf = {}, rootIds = new Set(crafted.map(r => r.it.id)); // 只有自己做的成品不扣「我有」；直接買的素材（貼上的、只能買的）被別的成品用到時要照常扣
     const scan = n => {
       if (n.mode !== 'own' && !modeOf[n.id]) { modeOf[n.id] = n.mode; if (n.mode === 'craft') recOf[n.id] = n.o.craft.recipe; }
       if (n.mode === 'craft') n.o.craft.kids.forEach(scan);
@@ -2742,8 +2776,9 @@ function batchPlan(ideal) {
       r.cost = bn ? bn.cost : bm && bm.mc ? bm.mc.cost : r.root.cost; r.unit = r.cost / r.made;
       const ag = B.A[r.it.id], pk = p => p && (p.world || p.dc || p.region), av = ag && ag[r.q] && pk(ag[r.q].averageSalePrice);
       const g = guardSell(low != null ? Math.max(1, low - 1) : null, av && av.price ? av.price : null);
-      r.sell = RECIPES[r.it.id] ? g.sell : null; r.capped = g.capped; // 只能買的道具是拿來用的，不算賣出利潤
+      r.sell = RECIPES[r.it.id] && !r.it.buy ? g.sell : null; r.capped = g.capped; // 只能買的道具是拿來用的，不算賣出利潤
       r.profit = r.sell != null ? sellNet(r.sell) - r.unit : null;
+      const m1 = RECIPES[r.it.id] && marketCost(r.it.id, 1, r.q, tax); r.mkt = m1 && m1.cost < Infinity ? m1.cost : null; // 直接買一個成品（依這行的品質）
       r.short = !(r.cost < Infinity);
     });
     const cost = roots.reduce((s, r) => s + r.cost, 0);
@@ -2780,11 +2815,11 @@ function soldStats(F, spent) {
   return { n, inc, est, adj, act: inc - spent };
 }
 function sellOutCard(F, spent) {
-  const sold = L().sold || {}, SD = soldStats(F, spent), made = F.roots.reduce((s, r) => s + r.made, 0);
+  const sold = L().sold || {}, SD = soldStats(F, spent), made = F.roots.filter(r => !r.it.buy).reduce((s, r) => s + r.made, 0);
   const pm = v => `<span class="${v >= 0 ? 'pos' : 'neg'}">${v >= 0 ? '+' : ''}${fmt(v)}</span>`;
   return `<div class="card"><h2>上架賣出</h2><div class="hint">建議上架價＝目前最低上架 −1（上架價異常時改用成交均價）。賣掉之後填「已賣出數量」和「實際售價」，就會算出實際收入（已扣賣出稅 ${Math.round(S.sellRate * 100)}%）與實際利潤；成本用這份清單的實際花費。</div>
     <div class="tscroll"><table class="lt"><thead><tr><th>成品</th><th class="n">做出</th><th class="n">建議上架價</th><th class="n">已賣出</th><th class="n">實際售價</th><th class="n">實際收入</th></tr></thead><tbody>` +
-    F.roots.map(r => {
+    F.roots.filter(r => !r.it.buy).map(r => { // 直接買的素材不是拿來賣的
       const id = r.it.id, s = sold[id] || {}, k = Math.min(s.n || 0, r.made), p = s.p > 0 ? s.p : r.sell;
       return `<tr><td>${ic(id)}${name(id)}${cpBtn(id)}${r.q === 'hq' && canHq(id) ? ' <span class="tag t-hq">HQ</span>' : ''}</td><td class="n">${r.made}</td>
         <td class="n pr">${fmt(r.sell)}${r.capped ? '<div class="dim">上架價異常，改用成交均價</div>' : ''}</td>
@@ -2840,6 +2875,367 @@ function goList(k) {
   B.cur = k; saveLists(); loadBP(); renderListSel(); B.itemView = {};
   document.querySelector('.tabs [data-tab="batch"]').click();
 }
+// ---------- 貼上素材清單：別的工具給的「缺少素材」清單（3x 銀礦…），一律當成直接購買的素材加入，不展開配方 ----------
+const pnorm = s => String(s).normalize('NFKC').replace(/\s+/g, '').toLowerCase();
+const NAMEIX = (() => {
+  let m = null;
+  return () => {
+    if (m) return m;
+    m = { exact: new Map(), norm: new Map() };
+    const sc = id => (marketable(id) ? 2 : 0) + (RECIPES[id] ? 1 : 0); // 同名時優先：可交易＞可製作
+    Object.keys(ITEMS).map(Number).forEach(id => {
+      const n = ITEMS[id][0]; if (!n) return; const k = pnorm(n);
+      if (!m.exact.has(n) || sc(id) > sc(m.exact.get(n))) m.exact.set(n, id);
+      if (!m.norm.has(k) || sc(id) > sc(m.norm.get(k))) m.norm.set(k, id);
+    });
+    m.list = [...m.norm.entries()];
+    return m;
+  };
+})();
+function lev(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i]; let lo = i;
+    for (let j = 1; j <= b.length; j++) { cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); lo = Math.min(lo, cur[j]); }
+    if (lo > max) return max + 1; prev = cur;
+  }
+  return prev[b.length];
+}
+// 找不到時給最多 3 個相近名稱：互相包含的優先（長度越接近越前面），再來是編輯距離小的
+function pasteSuggest(q) {
+  const k = pnorm(q); if (!k) return [];
+  const max = Math.max(1, Math.floor(k.length / 3)), out = [];
+  NAMEIX().list.forEach(([n, id]) => {
+    let s = null;
+    if (k.length >= 2 && (n.includes(k) || (n.length >= 2 && k.includes(n)))) s = Math.abs(n.length - k.length);
+    else { const d = lev(k, n, max); if (d <= max) s = 10 + d; }
+    // 同分時：可交易的、會被拿來當材料的（貼上的多半是素材）排前面
+    if (s != null) out.push([s - (marketable(id) ? 0.5 : 0) - (typeof USES !== 'undefined' && USES[id] ? 0.3 : 0), id]);
+  });
+  return out.sort((a, b) => a[0] - b[0]).slice(0, 3).map(x => x[1]);
+}
+// 寬鬆解析：3x 名稱／3 x 名稱／3× 名稱／名稱 x3／名稱 ×3／名稱 3、全形字、空行、HQ 標記；同一道具多行加總
+function parsePaste(txt) {
+  const rows = [], byId = {};
+  String(txt).split(/\r?\n/).forEach(raw => {
+    let s = raw.normalize('NFKC').replace(/[\t,]/g, ' '), hq = false;
+    s = s.replace(/\uE03C/g, () => { hq = true; return ' '; }).replace(/[(\[]?\s*HQ\s*[)\]]?/gi, () => { hq = true; return ' '; }).replace(/\s+/g, ' ').trim();
+    if (!s) return;
+    let m, qty = 1, nm = s;
+    if ((m = s.match(/^(\d+)\s*[x×*]?\s+(.+)$/i)) || (m = s.match(/^(\d+)\s*[x×*]\s*(.+)$/i))) { qty = +m[1]; nm = m[2]; }
+    else if ((m = s.match(/^(.+?)\s*[x×*]\s*(\d+)$/i)) || (m = s.match(/^(.+?)\s+(\d+)$/))) { nm = m[1]; qty = +m[2]; }
+    nm = nm.trim(); qty = Math.max(1, qty || 1);
+    const ix = NAMEIX(), id = ix.exact.get(nm) || ix.norm.get(pnorm(nm)) || null;
+    if (id && byId[id]) { byId[id].qty += qty; byId[id].hq = byId[id].hq || hq; byId[id].n++; return; }
+    const r = { id, nm, qty, hq, n: 1, sugg: id ? [] : pasteSuggest(nm) };
+    if (id) byId[id] = r; rows.push(r);
+  });
+  return rows;
+}
+const pasteTo = () => (document.querySelector('#bPaste input[name="bpTo"]:checked') || {}).value || 'cur';
+const pasteDefName = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `匯入 ${p(d.getMonth() + 1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+// 每一行的狀態：add 可加入／merge 和清單現有的合併／craft 清單裡是自己做的（略過，避免重複）／miss 找不到
+function pasteStatus(r, to) {
+  if (!r.id) return 'miss';
+  const ex = to === 'cur' ? L().items.find(x => x.id === r.id) : null;
+  return !ex ? 'add' : RECIPES[r.id] && !ex.buy ? 'craft' : 'merge';
+}
+function openPaste(mode) {
+  const box = $('#bPaste'); mode = mode === 'img' ? 'img' : 'txt';
+  if (!box.hidden && box.dataset.mode === mode) { box.hidden = true; ocrFree(); return; }
+  if (box.dataset.mode === 'img') ocrFree();
+  box.dataset.mode = mode;
+  const tabs = `<div class="seg bpTabs" role="tablist"><button data-bpmode="txt" class="${mode === 'txt' ? 'on' : ''}">📋 貼上素材清單</button><button data-bpmode="img" class="${mode === 'img' ? 'on' : ''}">🖼 貼上截圖</button></div>`;
+  if (mode === 'img') { box.innerHTML = tabs + ocrHTML(); B.ocr = null; box.hidden = false; $('#boDrop').focus(); return; }
+  box.innerHTML = tabs + `<h2>📋 貼上素材清單</h2>
+    <div class="hint">每行一樣，例如「3x 銀礦」「銀礦 ×3」「HQ 銀礦 2」。這些會當成<b>直接購買</b>的素材加入，不展開配方（避免和清單裡的原料重複計算），數量單位是「個」；有標 HQ 的就買 HQ。</div>
+    <textarea id="bpTxt" rows="8" placeholder="3x 銀礦&#10;1x 海燕革&#10;2x 吸血藤的樹汁"></textarea>
+    <div class="row" style="margin-top:8px"><span>匯入到</span>
+      <label class="chk"><input type="radio" name="bpTo" value="cur" checked><span id="bpCurName">目前清單（${esc(L().name)}）</span></label>
+      <label class="chk"><input type="radio" name="bpTo" value="new">新清單</label>
+      <input id="bpName" value="${esc(pasteDefName())}" style="width:150px" aria-label="新清單名稱"></div>
+    <div class="row" style="margin-top:8px"><button id="bpPrevBtn">預覽</button><button class="primary" id="bpGo">匯入</button><button class="link" id="bpClose">收起</button></div>
+    <div id="bpPrev"></div>`;
+  B.paste = null; box.hidden = false; $('#bpTxt').focus();
+}
+function renderPastePrev() {
+  const box = $('#bpPrev'); if (!box) return;
+  const P = B.paste; if (!P) { box.innerHTML = ''; return; }
+  const to = pasteTo(); let nOk = 0, nMiss = 0, nSkip = 0;
+  const cn = $('#bpCurName'); if (cn) cn.textContent = `目前清單（${L().name}）`;
+  const rows = P.rows.map((r, i) => {
+    const st = pasteStatus(r, to), ex = r.id && L().items.find(x => x.id === r.id);
+    if (st === 'miss') nMiss++; else if (st === 'craft') nSkip++; else nOk++;
+    const stH = st === 'add' ? `<span class="pos">可加入</span>${RECIPES[r.id] ? ' <span class="dim">直接買，不展開配方</span>' : ''}${!marketable(r.id) ? ' <span class="dim">不能在市場交易（看取得方式）</span>' : ''}`
+      : st === 'merge' ? `<span class="tag t-buy">合併</span> <span class="dim">清單已有 ${ex.crafts} 個 → 共 ${ex.crafts + r.qty} 個</span>`
+      : st === 'craft' ? `<span class="dim">清單裡已是「自己做 ${ex.crafts} 次」，這行會略過</span>`
+      : `<span class="err">找不到</span>${r.sugg.length ? ' <span class="dim">是不是：</span>' + r.sugg.map(id => `<button class="mini2" data-bppick="${i}:${id}">${ic(id)}${name(id)}</button>`).join('') : ' <span class="dim">沒有相近的名稱，可以刪除這行或改原文後重新預覽</span>'}`;
+    return `<tr><td>${r.id ? `${ic(r.id)}${name(r.id)}${name(r.id) !== r.nm ? ` <span class="dim">（原文：${esc(r.nm)}）</span>` : ''}` : `<b>${esc(r.nm)}</b>`}${r.n > 1 ? ` <span class="dim">${r.n} 行合計</span>` : ''}</td>
+      <td class="n"><input class="ein" type="number" min="1" value="${r.qty}" data-bpq="${i}" aria-label="數量"></td>
+      <td>${r.id && canHq(r.id) ? (r.hq ? '<span class="tag t-hq">HQ</span>' : 'NQ') : '<span class="dim">—</span>'}</td>
+      <td>${stH}</td><td class="n"><button class="link" data-bpdel="${i}">刪除</button></td></tr>`;
+  }).join('');
+  box.innerHTML = P.rows.length ? `<div class="tscroll" style="margin-top:10px"><table class="lt"><thead><tr><th>道具</th><th class="n">數量</th><th>品質</th><th>狀態</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p style="margin:8px 0 0"><b>共 ${nOk} 項可匯入、${nMiss} 項找不到</b>${nSkip ? `<span class="dim">・${nSkip} 項會略過</span>` : ''}</p>` : '<p class="dim">沒有讀到任何一行</p>';
+}
+function pastePreview() { const txt = $('#bpTxt').value; B.paste = { txt, rows: parsePaste(txt) }; renderPastePrev(); }
+function pasteImport() {
+  const txt = $('#bpTxt').value;
+  if (!B.paste || B.paste.txt !== txt) B.paste = { txt, rows: parsePaste(txt) };
+  const to = pasteTo(), rows = B.paste.rows.filter(r => r.id);
+  if (!rows.length) { renderPastePrev(); toast('沒有可以匯入的道具'); return; }
+  if (to === 'new') { const k = 'l' + Date.now(); B.lists[k] = { name: $('#bpName').value.trim() || pasteDefName(), items: [], done: {} }; B.cur = k; }
+  let n = 0, skip = 0;
+  rows.forEach(r => {
+    const ex = L().items.find(x => x.id === r.id), q = canHq(r.id) ? (r.hq ? 'hq' : 'nq') : null;
+    if (ex && RECIPES[r.id] && !ex.buy) { skip++; return; }
+    if (ex) { ex.crafts += r.qty; if (r.hq && q) ex.q = 'hq'; }
+    else L().items.push(Object.assign({ id: r.id, crafts: r.qty, buy: true }, q ? { q } : {}));
+    n++;
+  });
+  saveLists(); loadBP(); renderListSel(); B.itemView = {};
+  B.paste = null; $('#bPaste').hidden = true;
+  toast(`已匯入 ${n} 項到「${L().name}」${skip ? `（${skip} 項清單裡已是自己做，略過）` : ''}`);
+  batchFetch(false);
+}
+$('#bPasteBtn').addEventListener('click', () => openPaste('txt'));
+$('#bOcrBtn').addEventListener('click', () => openPaste('img'));
+$('#bPaste').addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.bpmode) { if (t.dataset.bpmode !== $('#bPaste').dataset.mode) openPaste(t.dataset.bpmode); }
+  else if (t.id === 'bpPrevBtn') pastePreview();
+  else if (t.id === 'bpGo') pasteImport();
+  else if (t.id === 'bpClose') { $('#bPaste').hidden = true; ocrFree(); }
+  else if (t.dataset.bpdel != null && B.paste) { B.paste.rows.splice(+t.dataset.bpdel, 1); renderPastePrev(); }
+  else if (t.dataset.bppick && B.paste) {
+    const [i, id] = t.dataset.bppick.split(':').map(Number), r = B.paste.rows[i]; if (!r) return;
+    const dup = B.paste.rows.find(x => x !== r && x.id === id);
+    if (dup) { dup.qty += r.qty; dup.hq = dup.hq || r.hq; dup.n += r.n; B.paste.rows.splice(i, 1); } else { r.id = id; r.sugg = []; }
+    renderPastePrev();
+  }
+});
+$('#bPaste').addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.bpq != null && B.paste && B.paste.rows[+t.dataset.bpq]) { B.paste.rows[+t.dataset.bpq].qty = Math.max(1, parseInt(t.value) || 1); afterTap(renderPastePrev); }
+  else if (t.name === 'bpTo') renderPastePrev();
+});
+// ---------- 貼上截圖：用 Tesseract.js（第一次用才從 jsDelivr 載入）辨識「製作清單」截圖，當成要自己做的成品加入 ----------
+const OCR = { lib: null, w: null, seq: 0, url: '', log: null, gv: new Map(), idle: 0, idleMs: 180000, toMs: 120000 };
+// 版本寫死：主程式附 integrity 檢查；worker、core 路徑也指定同一版，不會被 CDN 上的新版換掉
+const TESS_VER = '5.1.1', TESS_JS = `https://cdn.jsdelivr.net/npm/tesseract.js@${TESS_VER}/dist/tesseract.min.js`, TESS_SRI = 'sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F';
+const TESS_WORKER = `https://cdn.jsdelivr.net/npm/tesseract.js@${TESS_VER}/dist/worker.min.js`, TESS_CORE = 'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1';
+const TESS_LANG = 'https://cdn.jsdelivr.net/npm/@tesseract.js-data/chi_tra/4.0.0_best_int';
+// 辨識程式很吃記憶體：面板收起、或閒置 3 分鐘就關掉，下次用再重開（資料瀏覽器有快取，很快）
+function ocrFree() {
+  clearTimeout(OCR.idle); OCR.seq++;
+  const w = OCR.w; OCR.w = null;
+  if (w) w.then(x => x.terminate()).catch(() => {});
+}
+const ocrIdle = () => { clearTimeout(OCR.idle); OCR.idle = setTimeout(ocrFree, OCR.idleMs); };
+const ocrSkip = () => LS.get('ffcc:ocrSkip', []);
+const ocrDefName = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `籌備 ${p(d.getMonth() + 1)}/${p(d.getDate())}`; };
+function ocrHTML() {
+  const sk = ocrSkip();
+  return `<h2>🖼 貼上截圖</h2>
+    <div class="hint">把「製作清單」的截圖貼上（Ctrl+V）、拖進下面的框，或點框選檔案。會辨識每一行的成品名稱和「x數量」，當成<b>要自己做的成品</b>加入（數量＝製作次數），只在有配方的道具裡比對。第一次使用要下載約 3MB 的辨識程式與中文資料，之後瀏覽器會快取；辨識全在你的電腦上做，圖片不會上傳。</div>
+    <label class="drop" id="boDrop" tabindex="0"><input type="file" id="boFile" accept="image/*" hidden><b>🖼 貼上（Ctrl+V）、拖曳圖片到這裡，或點這裡選檔案</b><span class="dim">PNG／JPG 截圖都可以；字越清楚越準</span></label>
+    <div class="bosk"><span>略過這些職業</span>${CJOBS.map(([j]) => `<label class="chk"><input type="checkbox" data-boskip="${j}" ${sk.includes(j) ? 'checked' : ''}>${j}</label>`).join('')}</div>
+    <div class="status" id="boSt"></div>
+    <img id="boImg" class="boImg" alt="截圖預覽" hidden>
+    <div id="boPrev"></div>
+    <div class="row" style="margin-top:8px"><button class="link" id="bpClose">收起</button></div>`;
+}
+function ocrLib() {
+  return OCR.lib || (OCR.lib = new Promise((ok, no) => {
+    const s = document.createElement('script'); s.src = TESS_JS; s.integrity = TESS_SRI; s.crossOrigin = 'anonymous';
+    s.onload = () => window.Tesseract ? ok() : no(new Error('lib')); s.onerror = () => { s.remove(); no(new Error('lib')); };
+    document.head.appendChild(s);
+  }).catch(e => { OCR.lib = null; throw e; }));
+}
+function ocrWorker() {
+  return OCR.w || (OCR.w = ocrLib().then(() => Tesseract.createWorker('chi_tra', 1, { langPath: TESS_LANG, workerPath: TESS_WORKER, corePath: TESS_CORE, logger: m => OCR.log && OCR.log(m), errorHandler: () => {} }))
+    .then(async w => { await w.setParameters({ tessedit_pageseg_mode: '6' }); return w; }) // 6＝整張當成一塊文字，一行一行讀
+    .catch(e => { OCR.w = null; throw e; }));
+}
+// 前處理：小圖放大到最多 3 倍、大圖縮小（長邊 ≤ 3000、總像素 ≤ 600 萬，避免畫布過大或記憶體不足）、
+// 轉灰階、深色背景反白成白底黑字、拉高對比（實測灰階比硬切黑白準）
+function ocrPrep(img) {
+  const w0 = img.naturalWidth, h0 = img.naturalHeight, sc = Math.min(3, 3000 / Math.max(w0, h0), Math.sqrt(6e6 / (w0 * h0)));
+  if (!(w0 > 0 && h0 > 0)) throw new Error('img');
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.floor(w0 * sc)); c.height = Math.max(1, Math.floor(h0 * sc));
+  const x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, c.width, c.height);
+  const d = x.getImageData(0, 0, c.width, c.height), p = d.data, n = c.width * c.height, g = new Uint8ClampedArray(n); let sum = 0;
+  for (let i = 0; i < n; i++) { const v = 0.299 * p[i * 4] + 0.587 * p[i * 4 + 1] + 0.114 * p[i * 4 + 2]; g[i] = v; sum += v; }
+  const inv = sum / n < 128, hist = new Array(256).fill(0);
+  for (let i = 0; i < n; i++) { if (inv) g[i] = 255 - g[i]; hist[g[i]]++; }
+  let lo = 0, hi = 255, acc = 0; for (; lo < 255 && (acc += hist[lo]) < n * 0.01; lo++); acc = 0; for (; hi > 0 && (acc += hist[hi]) < n * 0.01; hi--);
+  const k = hi > lo ? 255 / (hi - lo) : 1;
+  for (let i = 0; i < n; i++) { const v = (g[i] - lo) * k; p[i * 4] = p[i * 4 + 1] = p[i * 4 + 2] = v; p[i * 4 + 3] = 255; }
+  x.putImageData(d, 0, 0); return c;
+}
+// 字形相似度：把字畫在小畫布上比較筆畫分布，讓「鳶／廊」這種形近誤認的替換代價比較小
+function glyphVec(ch) {
+  if (OCR.gv.has(ch)) return OCR.gv.get(ch);
+  const N = 16, S0 = 48, cv = OCR.gc || (OCR.gc = Object.assign(document.createElement('canvas'), { width: S0, height: S0 })), x = cv.getContext('2d', { willReadFrequently: true });
+  x.fillStyle = '#fff'; x.fillRect(0, 0, S0, S0); x.fillStyle = '#000'; x.font = `40px ${getComputedStyle(document.body).fontFamily}`; x.textBaseline = 'middle'; x.textAlign = 'center'; x.fillText(ch, S0 / 2, S0 / 2 + 2);
+  const dd = x.getImageData(0, 0, S0, S0).data, v = new Float32Array(N * N);
+  for (let y = 0; y < S0; y++) for (let X = 0; X < S0; X++) v[((y * N / S0) | 0) * N + ((X * N / S0) | 0)] += (255 - dd[(y * S0 + X) * 4]) / 255;
+  let m = 0; v.forEach(a => m += a); m /= v.length; let nn = 0; for (let i = 0; i < v.length; i++) { v[i] -= m; nn += v[i] * v[i]; } nn = Math.sqrt(nn) || 1; for (let i = 0; i < v.length; i++) v[i] /= nn;
+  OCR.gv.set(ch, v); return v;
+}
+const glyphSim = (a, b) => { const A = glyphVec(a), Bv = glyphVec(b); let s = 0; for (let i = 0; i < A.length; i++) s += A[i] * Bv[i]; return Math.max(0, s); };
+function wlev(a, b) {
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1 - glyphSim(a[i - 1], b[j - 1])));
+    prev = cur;
+  }
+  return prev[b.length];
+}
+const OCRC = (() => { let c = null; return () => c || (c = Object.keys(RECIPES).map(Number).filter(id => ITEMS[id] && ITEMS[id][0]).map(id => [id, [...pnorm(name(id))]])); })();
+// 比對：先用一般編輯距離挑出 30 個候選，再用字形加權的編輯距離重排；分數 0～1
+function ocrMatch(nm) {
+  const q = [...pnorm(nm)]; if (q.length < 2) return [];
+  const top = OCRC().map(([id, n]) => [1 - lev(q, n, 99) / Math.max(q.length, n.length), id, n]).sort((a, b) => b[0] - a[0]).slice(0, 30);
+  return top.map(([, id, n]) => [1 - wlev(q, n) / Math.max(q.length, n.length), id]).sort((a, b) => b[0] - a[0] || marketable(b[1]) - marketable(a[1])).slice(0, 5);
+}
+// 每行：去掉開頭「1.」、結尾「x1」「(3 total)」；有編號的行才算（標題列、雜訊不算），整張都沒編號時才退而求其次看分數
+function parseOcr(txt) {
+  const lines = String(txt).split(/\r?\n/).map(raw => {
+    let s = raw.normalize('NFKC').trim(), num = false, qty = 1, m;
+    if ((m = s.match(/^\d{1,2}\s*[.、)]\s*(.*)$/))) { num = true; s = m[1]; }
+    if ((m = s.match(/[x×]\s*([0-9il|!]{1,3})(?![0-9])/i))) { qty = parseInt(m[1].replace(/[il|!]/gi, '1')) || 1; s = s.slice(0, m.index); }
+    s = s.replace(/[(（].*$/, '').replace(/[^\p{L}\p{N}]/gu, '');
+    return { raw: raw.trim(), nm: s, qty, num };
+  }).filter(r => r.nm.length >= 2);
+  const anyNum = lines.some(r => r.num);
+  return lines.filter(r => !anyNum || r.num).map(r => {
+    const c = ocrMatch(r.nm), sc = c.length ? c[0][0] : 0;
+    return Object.assign(r, { cands: c, id: c.length ? c[0][1] : null, score: sc, low: sc < 1 && (sc < 0.8 || (c[1] && c[0][0] - c[1][0] < 0.1)) }); // 完全一樣就不用確認
+  }).filter(r => anyNum ? r.id : r.score >= 0.5);
+}
+const ocrSkipped = id => { const sk = ocrSkip(); return !!(RECIPES[id] && RECIPES[id].length && RECIPES[id].every(x => sk.includes(x.j))); };
+async function ocrFile(file) {
+  if (!file || !/^image\//.test(file.type || 'image/')) { toast('請貼上或選擇圖片檔'); return; }
+  const seq = ++OCR.seq, st = () => $('#boSt'), say = t => { const s = st(); if (s && seq === OCR.seq) { s.className = 'status'; s.textContent = t; } };
+  if (OCR.url) URL.revokeObjectURL(OCR.url);
+  OCR.url = URL.createObjectURL(file); const im = $('#boImg'); if (im) { im.src = OCR.url; im.hidden = false; }
+  B.ocr = null; const pv = $('#boPrev'); if (pv) pv.innerHTML = '';
+  let stage = 'img';
+  try {
+    say('載入辨識程式中…');
+    OCR.log = m => { if (seq !== OCR.seq) return; const pc = Math.round((m.progress || 0) * 100);
+      if (m.status === 'recognizing text') say(`辨識中… ${pc}%`); else if (/load|init/.test(m.status || '')) say(/traineddata/.test(m.status) ? `下載辨識資料中… ${pc}%` : '載入辨識程式中…'); };
+    const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('img')); i.src = OCR.url; });
+    stage = 'load'; clearTimeout(OCR.idle);
+    const w = await Promise.race([ocrWorker(), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), OCR.toMs))]);
+    if (seq !== OCR.seq) return;
+    stage = 'rec'; say('辨識中…');
+    const r = await w.recognize(ocrPrep(img));
+    if (seq !== OCR.seq) return;
+    ocrIdle();
+    say('比對成品名稱中…'); await new Promise(r0 => setTimeout(r0, 0));
+    const rows = parseOcr(r.data.text);
+    rows.forEach(x => { x.ck = !ocrSkipped(x.id); });
+    B.ocr = { rows, text: r.data.text };
+    const s = st(); if (s) { s.className = 'status'; s.textContent = rows.length ? `辨識完成：讀到 ${rows.length} 行。黃色的是比較沒把握的，請確認或從下拉選單改選。` : '辨識完成，但沒有讀到成品名稱。請換一張字比較清楚、只截清單範圍的圖再試。'; }
+    renderOcrPrev();
+  } catch (e) {
+    if (seq !== OCR.seq) return;
+    if (e && e.message === 'timeout' || stage !== 'load') ocrFree(); // 逾時或辨識中出錯：丟掉這個辨識程式，重試時整個重來
+    const s = st(); if (!s) return;
+    const msg = e && e.message === 'img' || stage === 'img' ? '這個檔案打不開，請確認是 PNG 或 JPG 圖片。'
+      : e && e.message === 'timeout' ? '下載辨識資料太久沒有回應，可能是網路不穩。'
+      : stage === 'load' ? '辨識程式或資料下載失敗（需要連到 cdn.jsdelivr.net），請確認網路後再試。'
+      : '圖片太大或辨識失敗，請把截圖裁切到只剩清單的範圍後再試。';
+    failMsg(s, msg, '', () => ocrFile(file));
+  }
+}
+function renderOcrPrev() {
+  const box = $('#boPrev'); if (!box) return;
+  const O = B.ocr; if (!O) { box.innerHTML = ''; return; }
+  if (!O.rows.length) { box.innerHTML = `<details style="margin-top:8px"><summary class="dim">看辨識出來的原文</summary><pre class="ocrraw" style="white-space:pre-wrap">${esc(O.text)}</pre></details>`; return; }
+  const n = O.rows.filter(r => r.ck && r.id).length;
+  const job = id => RECIPES[id] ? RECIPES[id].map(x => `${x.j} Lv.${x.l}`).join('／') : '';
+  const rows = O.rows.map((r, i) => {
+    const pick = r.low || r.edit;
+    return `<tr class="${r.low ? 'lowc' : ''}"><td class="ck"><input type="checkbox" data-bock="${i}" ${r.ck ? 'checked' : ''} aria-label="匯入這行"></td>
+      <td><div class="ocrraw">${esc(r.raw)}</div></td>
+      <td>${r.id ? `${ic(r.id)}<b>${name(r.id)}</b> <span class="dim">${job(r.id)}</span>${ocrSkipped(r.id) ? ' <span class="dim">（略過的職業）</span>' : ''}` : '<span class="err">沒有對到</span>'}
+        ${pick ? `<div><select data-bosel="${i}" aria-label="改選成品">${r.cands.map(([s, id]) => `<option value="${id}" ${id === r.id ? 'selected' : ''}>${name(id)}（${Math.round(s * 100)}%）</option>`).join('')}${r.id && !r.cands.some(c => c[1] === r.id) ? `<option value="${r.id}" selected>${name(r.id)}</option>` : ''}</select></div>
+          <div class="qsearch"><input data-bos="${i}" placeholder="都不對？輸入名稱搜尋" autocomplete="off"><div class="sugg" id="boSugg${i}"></div></div>` : ` <button class="link" data-boedit="${i}">改</button>`}</td>
+      <td class="n"><input class="ein" type="number" min="1" value="${r.qty}" data-boq="${i}" aria-label="做幾次" style="width:56px"></td>
+      <td class="n">${r.man ? '手動' : Math.round(r.score * 100) + '%'}</td></tr>`;
+  }).join('');
+  box.innerHTML = `<div class="tscroll" style="margin-top:10px"><table class="lt"><thead><tr><th></th><th>辨識原文</th><th>對到的成品</th><th class="n">做幾次</th><th class="n">信心</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="row" style="margin-top:8px"><span>加入到</span>
+      <label class="chk"><input type="radio" name="boTo" value="cur" ${O.to === 'new' ? '' : 'checked'}>目前清單（${esc(L().name)}）</label>
+      <label class="chk"><input type="radio" name="boTo" value="new" ${O.to === 'new' ? 'checked' : ''}>新清單</label>
+      <input id="boName" value="${esc(O.newName || ocrDefName())}" style="width:130px" aria-label="新清單名稱"></div>
+    <div class="row" style="margin-top:8px"><button class="primary" id="boGo" ${n ? '' : 'disabled'}>加入 ${n} 項成品並查價</button></div>`;
+  box.querySelectorAll('[data-bos]').forEach(inp => suggBox(inp, inp.nextElementSibling));
+}
+function ocrImport() {
+  const O = B.ocr; if (!O) return;
+  const rows = O.rows.filter(r => r.ck && r.id); if (!rows.length) { toast('沒有勾選要加入的成品'); return; }
+  const toNew = (document.querySelector('#boPrev input[name="boTo"]:checked') || {}).value === 'new';
+  if (toNew) { const k = 'l' + Date.now(); B.lists[k] = { name: ($('#boName').value || '').trim() || ocrDefName(), items: [], done: {} }; B.cur = k; }
+  let n = 0, skip = 0;
+  rows.forEach(r => {
+    const ex = L().items.find(x => x.id === r.id);
+    if (ex && ex.buy) { skip++; return; } // 清單裡是「直接買」的素材，單位不同，不混在一起
+    if (ex) ex.crafts += r.qty; else L().items.push({ id: r.id, crafts: r.qty });
+    n++;
+  });
+  saveLists(); loadBP(); renderListSel(); B.itemView = {};
+  B.ocr = null; $('#bPaste').hidden = true; ocrFree();
+  toast(`已加入 ${n} 項成品到「${L().name}」，正在查價${skip ? `（${skip} 項清單裡是直接買的素材，略過）` : ''}`);
+  batchFetch(false);
+}
+document.addEventListener('paste', e => {
+  const box = $('#bPaste'); if (curTab !== 'batch' || box.hidden || box.dataset.mode !== 'img') return; // 只在購物清單分頁、截圖面板開著時攔截
+  const it = [...((e.clipboardData && e.clipboardData.items) || [])].find(x => x.kind === 'file' && /^image\//.test(x.type));
+  if (it) { e.preventDefault(); ocrFile(it.getAsFile()); }
+  else if (!e.target.closest || !e.target.closest('input,textarea')) toast('剪貼簿裡沒有圖片：先在遊戲或截圖工具複製圖片，再按 Ctrl+V');
+});
+['dragenter', 'dragover'].forEach(k => $('#bPaste').addEventListener(k, e => { if ($('#bPaste').dataset.mode !== 'img') return; e.preventDefault(); const d = $('#boDrop'); if (d) d.classList.add('on'); }));
+['dragleave', 'drop'].forEach(k => $('#bPaste').addEventListener(k, e => { if ($('#bPaste').dataset.mode !== 'img') return; e.preventDefault(); const d = $('#boDrop'); if (d) d.classList.remove('on'); }));
+$('#bPaste').addEventListener('drop', e => { if ($('#bPaste').dataset.mode !== 'img') return; const f = [...e.dataTransfer.files].find(x => /^image\//.test(x.type)); if (f) ocrFile(f); else toast('請拖曳圖片檔'); });
+$('#bPaste').addEventListener('change', e => {
+  const t = e.target, O = B.ocr;
+  if (t.id === 'boFile') { if (t.files[0]) ocrFile(t.files[0]); t.value = ''; return; }
+  if (t.dataset.boskip) {
+    const sk = new Set(ocrSkip()); t.checked ? sk.add(t.dataset.boskip) : sk.delete(t.dataset.boskip); LS.set('ffcc:ocrSkip', [...sk]);
+    if (O) { O.rows.forEach(r => { r.ck = !ocrSkipped(r.id); }); afterTap(renderOcrPrev); }
+    return;
+  }
+  if (!O) return;
+  if (t.dataset.bock != null) { const r = O.rows[+t.dataset.bock]; if (r) { r.ck = t.checked; const n = O.rows.filter(x => x.ck && x.id).length, b = $('#boGo'); if (b) { b.disabled = !n; b.textContent = `加入 ${n} 項成品並查價`; } } }
+  else if (t.dataset.boq != null) { const r = O.rows[+t.dataset.boq]; if (r) r.qty = Math.max(1, parseInt(t.value) || 1); }
+  else if (t.dataset.bosel != null) { const r = O.rows[+t.dataset.bosel]; if (r) { r.id = +t.value; r.man = true; r.ck = !ocrSkipped(r.id); afterTap(renderOcrPrev); } }
+  else if (t.name === 'boTo') O.to = t.value;
+  else if (t.id === 'boName') O.newName = t.value;
+});
+$('#bPaste').addEventListener('click', e => {
+  const t = e.target, O = B.ocr;
+  if (t.id === 'boGo') { ocrImport(); return; }
+  if (!O) return;
+  if (t.dataset.boedit != null) { const r = O.rows[+t.dataset.boedit]; if (r) { r.edit = true; renderOcrPrev(); } return; }
+  const d = t.closest('[data-bo-pick]'); if (!d) return;
+  const [i, id] = d.dataset.boPick.split(':').map(Number), r = O.rows[i]; if (!r) return;
+  r.id = id; r.man = true; r.ck = !ocrSkipped(id); renderOcrPrev();
+});
+$('#bPaste').addEventListener('keydown', e => { if (e.target.id === 'boDrop' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); $('#boFile').click(); } });
+$('#bPaste').addEventListener('input', e => {
+  const t = e.target; if (t.dataset.bos == null || !B.ocr) return;
+  const q = t.value.trim(), box = t.nextElementSibling;
+  if (!q) { box.style.display = 'none'; return; }
+  const ids = OCRC().filter(([id]) => name(id).includes(q)).map(([id]) => id).sort((a, b) => (name(a).startsWith(q) ? 0 : 1) - (name(b).startsWith(q) ? 0 : 1) || name(a).length - name(b).length).slice(0, 30);
+  box.innerHTML = ids.length ? ids.map(id => `<div data-bo-pick="${t.dataset.bos}:${id}" tabindex="-1"><span>${ic(id)}${name(id)}</span><small>${RECIPES[id].map(x => x.j).join('／')}</small></div>`).join('') : '<div><small>找不到有配方的道具</small></div>';
+  box.style.display = 'block';
+});
 // ---------- 清單封存與歷史 ----------
 const listSpent = (P, tax) => Object.values(P.bought).reduce((s, b) => s + b.qty * b.price, 0) * (tax ? 1.05 : 1) + Object.entries(P.npc).reduce((s, [id, q]) => s + q * npcPrice(+id), 0);
 function archiveList() {
@@ -2860,7 +3256,7 @@ function renderHist() {
   const H = LS.get('ffcc:hist', []);
   box.innerHTML = H.length ? `<details class="card" ${B.histOpen ? 'open' : ''}><summary>歷史紀錄（${H.length}）</summary>
     <div class="tscroll" style="margin-top:10px"><table class="lt"><thead><tr><th>清單</th><th>完成日期</th><th>成品</th><th class="n">實際花費</th><th class="n">實際收入</th><th class="n">利潤</th><th></th></tr></thead><tbody>` +
-    H.map((r, i) => `<tr><td>${esc(r.name)}</td><td class="dim">${new Date(r.at).toLocaleDateString('zh-TW')}</td><td class="hprod">${r.items.map(x => esc(name(x.id)) + ' ×' + x.crafts).join('、')}</td>
+    H.map((r, i) => `<tr><td>${esc(r.name)}</td><td class="dim">${new Date(r.at).toLocaleDateString('zh-TW')}</td><td class="hprod">${r.items.map(x => esc(name(x.id)) + ' ×' + x.crafts + (x.buy || !RECIPES[x.id] ? ' 個' : ' 次')).join('、')}</td>
       <td class="n">${fmt(r.spent)}</td><td class="n">${fmt(r.income)}</td><td class="n"><span class="${r.profit >= 0 ? 'pos' : 'neg'}">${r.profit >= 0 ? '+' : ''}${fmt(r.profit)}</span></td>
       <td class="n"><button class="link" data-hrest="${i}">還原成清單</button> <button class="link" data-hdel="${i}">刪除</button></td></tr>`).join('') + `</tbody></table></div></details>` : '';
 }
@@ -2873,7 +3269,7 @@ function renderBatch() {
     $('#bOut').innerHTML = `<div class="card empty"><h2>清單是空的</h2><p class="dim">在上面搜尋成品加入，或在「🔍 搜尋」「成本計算」「市場趨勢」按「＋ 購物清單」。<br>加入後會自動查價，把所有成品的材料合併成一份購物清單。</p></div>`;
     return;
   }
-  const ids = new Set(); items.forEach(it => collect(it.id, ids, new Set()));
+  const ids = new Set(); items.forEach(it => it.buy ? ids.add(it.id) : collect(it.id, ids, new Set())); // 直接買的素材只查它自己
   // 還沒查到價格：查詢中就顯示「查詢中」；查詢失敗就照樣顯示其他項目，上方列出查不到的數量與重試
   const miss = [...ids].filter(id => marketable(id) && !(id in B.M));
   if (miss.length && !B.err) { $('#bOut').innerHTML = '<div class="card"><p class="dim">價格查詢中…</p></div>'; if (!B.loading) setTimeout(() => batchFetch(false), 0); return; }
@@ -2891,18 +3287,18 @@ function renderBatch() {
   const qL = S.prodQ.toUpperCase();
 
   let h = `<div class="card summary">
-    <h2>${esc(L().name)}　<span class="dim">${F.roots.length} 種成品・共 ${F.made} 個・${esc(B.scope || '')}</span></h2>
+    <h2>${esc(L().name)}　<span class="dim">${rootSum(F)}・${esc(B.scope || '')}</span></h2>
     <div class="grid">
       <div class="box"><div class="k">材料成本（只算用到的量）</div><div class="v">${fmt(F.cost)}</div><div class="d">${F.roots.some(r => r.short) ? '<span class="neg">有材料買不到</span>' : '依目前設定的路線'}</div></div>
       <div class="box"><div class="k">還要付（整筆購買）</div><div class="v">${fmt(F.pay)}</div><div class="d">已花 ${fmt(spent)}<div class="bar"><i style="width:${pBuy}%"></i></div></div></div>
       <div class="box"><div class="k">預估收入（最低上架 −1，亂價改用成交均價）</div><div class="v">${fmt(income)}</div><div class="d">理想利潤 <b class="${iprofit >= 0 ? 'pos' : 'neg'}">${iprofit >= 0 ? '+' : ''}${fmt(iprofit)}</b>・實際利潤 <b class="${profit >= 0 ? 'pos' : 'neg'}">${profit >= 0 ? '+' : ''}${fmt(profit)}</b>${hasBuy || SD.n ? '' : '<br><span class="dim">還沒有已買紀錄，實際＝理想</span>'}${SD.n ? `<br>已賣 ${SD.n} 個・實收 ${fmt(SD.inc)}・扣掉實際花費後 <b class="${SD.act >= 0 ? 'pos' : 'neg'}">${SD.act >= 0 ? '+' : ''}${fmt(SD.act)}</b>` : ''}</div></div>
       <div class="box"><div class="k">製作進度</div><div class="v">${nDone} <small>/ ${nSteps} 步</small></div><div class="d"><div class="bar"><i style="width:${nSteps ? nDone / nSteps * 100 : 0}%"></i></div></div></div>
     </div>
-    <div class="tscroll"><table style="margin-top:14px"><thead><tr><th>成品</th><th class="n">做幾次</th><th>品質</th><th class="n">產出</th><th class="n">每個成本<div class="dim">理想／實際</div></th><th class="n">售價</th><th class="n">每個利潤<div class="dim">理想／實際</div></th><th class="n">利潤小計<div class="dim">理想／實際</div></th><th></th></tr></thead><tbody>` +
-    F.roots.map((r, i) => `<tr><td><span class="nm">${ic(r.it.id)}${name(r.it.id)}</span>${cpBtn(r.it.id)}${r.buy ? ` <span class="tag t-buy">${RECIPES[r.it.id] ? '直接買成品' : '只能買'}</span>` : ''} <span class="dim">${RECIPES[r.it.id] ? RECIPES[r.it.id].map(x => x.j).join('／') : ''}${yieldOf(r.it.id) > 1 ? `・一次 ${yieldOf(r.it.id)} 個` : ''}</span></td>
-      <td class="n"><input type="number" min="1" value="${r.it.crafts}" data-bq="${i}" style="width:64px;padding:4px 6px"></td>
+    <div class="tscroll"><table style="margin-top:14px"><thead><tr><th>成品</th><th class="n">做幾次</th><th>品質</th><th class="n">產出</th><th class="n">每個成本<div class="dim">理想／實際</div></th><th class="n">買成品<div class="dim">每個最低價</div></th><th class="n">售價</th><th class="n">每個利潤<div class="dim">理想／實際</div></th><th class="n">利潤小計<div class="dim">理想／實際</div></th><th></th></tr></thead><tbody>` +
+    F.roots.map((r, i) => `<tr><td><span class="nm">${ic(r.it.id)}${name(r.it.id)}</span>${cpBtn(r.it.id)}${r.buy ? ` <span class="tag t-buy">${r.it.buy ? '直接買' : RECIPES[r.it.id] ? '直接買成品' : '只能買'}</span>` : ''} <span class="dim">${RECIPES[r.it.id] ? RECIPES[r.it.id].map(x => x.j).join('／') : ''}${yieldOf(r.it.id) > 1 ? `・一次 ${yieldOf(r.it.id)} 個` : ''}</span></td>
+      <td class="n"><input type="number" min="1" value="${r.it.crafts}" data-bq="${i}" style="width:64px;padding:4px 6px">${r.it.buy || !RECIPES[r.it.id] ? ' <span class="dim">個</span>' : ''}</td>
       <td>${canHq(r.it.id) ? `<span class="seg sm" data-bpq="${i}"><button data-v="nq" class="${r.q === 'nq' ? 'on' : ''}">NQ</button><button data-v="hq" class="${r.q === 'hq' ? 'on' : ''}">HQ</button></span>` : '<span class="dim">只有 NQ</span>'}</td>
-      <td class="n">${r.made}</td><td class="n pr">${fmt(r.iunit)}<div class="dim">${fmt(r.unit)}</div></td><td class="n pr">${fmt(r.sell)}${r.capped ? '<div class="dim">上架價異常，改用成交均價</div>' : ''}</td>
+      <td class="n">${r.made}</td><td class="n pr">${fmt(r.iunit)}<div class="dim">${fmt(r.unit)}</div></td><td class="n pr">${fmt(r.mkt)}${saveTag(r)}</td><td class="n pr">${fmt(r.sell)}${r.capped ? '<div class="dim">上架價異常，改用成交均價</div>' : ''}</td>
       <td class="n pr">${pf(r.iprofit)}<div>${pf(r.profit, true)}</div></td>
       <td class="n">${r.iprofit == null ? '—' : pf(r.iprofit * r.made, false, true)}<div>${r.profit == null ? '—' : pf(r.profit * r.made, true, true)}</div></td>
       <td class="n"><button class="link" data-bview="${r.it.id}">細看</button>　<button class="link" data-bdel="${i}">移除</button></td></tr>`).join('') +
@@ -2939,7 +3335,7 @@ $('#bOut').addEventListener('click', e => {
   const sb = e.target.closest('[data-bsub]'); if (sb) { B.sub = sb.dataset.bsub; renderBatch(); return; }
   const pq = e.target.closest('[data-bpq] button'); if (pq) { L().items[+pq.parentNode.dataset.bpq].q = pq.dataset.v; saveLists(); renderBatch(); return; }
   const d = e.target.closest('[data-bdel]'); if (d) { L().items.splice(+d.dataset.bdel, 1); saveLists(); renderListSel(); renderBatch(); return; }
-  const v = e.target.closest('[data-bview]'); if (v) { const it = L().items.find(x => x.id === +v.dataset.bview); showTab('calc'); pick(+v.dataset.bview, it && { crafts: it.crafts, q: it.q }); }
+  const v = e.target.closest('[data-bview]'); if (v) { const it = L().items.find(x => x.id === +v.dataset.bview); showTab('calc'); pick(+v.dataset.bview, it && { crafts: it.buy ? 0 : it.crafts, q: it.q }); }
 });
 $('#bOut').addEventListener('change', e => {
   const t = e.target;
