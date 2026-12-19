@@ -165,6 +165,7 @@ table.stt td{vertical-align:middle}
 table.stree td{padding:6px 8px;vertical-align:middle}
 table.stree tr.st-root td{background:var(--soft);font-weight:600}
 table.stree tr.st-own td{color:var(--mute)}
+tr.st-has td{opacity:.6}tr.st-has td .tag.t-npc{opacity:1}
 table.stree .br{color:var(--line);margin-right:4px}
 table.stree td.acts{white-space:nowrap}
 .mini2.owned{border-color:var(--npc);color:var(--npc)}
@@ -1897,7 +1898,7 @@ function itemBlock(F, b, tax, compact) {
   const prog = Math.min(mc.have, b.need);
   return `<div class="item ${done ? 'done' : ''} ${compact ? 'compact' : ''}">
     <div class="ih">
-      <div>${compact ? '' : `<span class="nm">${ic(b.id)}${name(b.id)}</span>${cpBtn(b.id)}`}${mc.hq ? ' <span class="tag t-hq">HQ</span>' : ''}${mc.single && !mc.single.rejected ? ` <span class="tag t-npc" title="原本最便宜要跑 ${mc.single.from} 台伺服器">${esc(mc.single.world)} 一次買齊${mc.single.extra > 0 ? `・多花 ${fmt(Math.round(mc.single.extra))}` : ''}</span>` : mc.single && mc.single.rejected ? ` <span class="tag" title="超過「貴多少以內可接受」">要跑 ${mc.single.from} 台（在 ${esc(mc.single.world)} 買齊要多 ${fmt(Math.round(mc.single.extra))}）</span>` : ''}${!compact && F.usedBy && F.usedBy[b.id] ? ` <span class="dim">用於 ${[...F.usedBy[b.id]].map(name).join('、')}</span>` : ''}　<span class="dim">要買 ${b.need}・已買 ${prog}/${b.need}${mc.got > b.need ? `・上架要整筆買，會多 ${mc.got - b.need} 個可留著` : ''}${mc.short ? '・上架量不足' : ''}・${ago(mc.updated)}</span>${done ? ' <span class="tag t-npc">已買齊</span>' : ''}</div>
+      <div>${compact ? '' : `<span class="nm">${ic(b.id)}${name(b.id)}</span>${cpBtn(b.id)}${typeof invStock === 'function' ? (F.roots && F.roots.some(r => r.it.id === b.id) ? stockTag(b.id, b.need, true) : stockTag(b.id, null, false)) : ''}`}${mc.hq ? ' <span class="tag t-hq">HQ</span>' : ''}${mc.single && !mc.single.rejected ? ` <span class="tag t-npc" title="原本最便宜要跑 ${mc.single.from} 台伺服器">${esc(mc.single.world)} 一次買齊${mc.single.extra > 0 ? `・多花 ${fmt(Math.round(mc.single.extra))}` : ''}</span>` : mc.single && mc.single.rejected ? ` <span class="tag" title="超過「貴多少以內可接受」">要跑 ${mc.single.from} 台（在 ${esc(mc.single.world)} 買齊要多 ${fmt(Math.round(mc.single.extra))}）</span>` : ''}${!compact && F.usedBy && F.usedBy[b.id] ? ` <span class="dim">用於 ${[...F.usedBy[b.id]].map(name).join('、')}</span>` : ''}　<span class="dim">要買 ${b.need}・已買 ${prog}/${b.need}${mc.got > b.need ? `・上架要整筆買，會多 ${mc.got - b.need} 個可留著` : ''}${mc.short ? '・上架量不足' : ''}・${ago(mc.updated)}</span>${done ? ' <span class="tag t-npc">已買齊</span>' : ''}</div>
       <div class="ir"><span class="dim">用量成本 ${fmt(mc.cost)}</span><b>${mc.pay ? '要付 ' + fmt(mc.pay) : '已付清'}</b>
         ${compact ? '' : ownIn(b.id, b.need + (ownOf(b.id) ? ownOf(b.id).qty : 0))}
         <button class="mini2" data-mtoggle="${b.id}">＋ 記錄實際購買</button>
@@ -1991,9 +1992,10 @@ function shopTree(F, tax) {
     const adopted = n.mode === 'buy' && bmap[n.id] && bmap[n.id].mc;
     const lb = adopted ? bmap[n.id] : (n.o && n.o.buy && n.mode !== 'own' && !isRoot ? { id: n.id, need: q, mc: n.o.buy } : null);
     const openable = lb && !blockShown.has(n.id), lshown = openable && listShown(n.id, !!adopted);
-    rows += `<tr class="st ${n.mode === 'own' ? 'st-own' : ''} ${isRoot ? 'st-root' : ''}">
+    const stk = typeof invStock === 'function' && n.mode !== 'free' ? stockTag(n.id, isRoot ? n.need : null, isRoot) : '';
+    rows += `<tr class="st ${n.mode === 'own' ? 'st-own' : ''} ${isRoot ? 'st-root' : ''} ${isRoot && stk && stockDone(n.id, n.need) ? 'st-has' : ''}">
       <td style="padding-left:${8 + lv * 22}px">${lv ? '<span class="br">└</span>' : ''}<span class="nm">${ic(n.id)}${name(n.id)}</span>${cpBtn(n.id)}
-        <span class="dim">× ${n.need}${own ? `（已有 ${own}${q ? `，還要 ${q}` : ''}）` : ''}</span></td>
+        <span class="dim">× ${n.need}${own ? `（已有 ${own}${q ? `，還要 ${q}` : ''}）` : ''}</span>${stk}</td>
       <td>${how}</td>
       <td class="n">${fmt(rb && F.npcPlan.some(x => x.id === n.id) ? F.npcPlan.find(x => x.id === n.id).cost : rb && pinfo[n.id] && pinfo[n.id].cost != null ? pinfo[n.id].cost : n.cost)}${isRoot && isAuto(n.id) && !rb && c && c.recipe.a > 1 && c.crafts * c.recipe.a > n.need ? `<div class="dim">整批 ${fmt(c.batch)}（多做 ${c.crafts * c.recipe.a - n.need} 個）</div>` : ''}</td>
       <td class="n acts">${isRoot || n.mode === 'free' ? '' : ownIn(n.id, n.need)}${openable ? ` <button class="mini2" data-topen="${n.id}" data-open="${lshown ? 1 : 0}">${lshown ? '收起上架' : adopted ? '看上架' : '看市場上架'}</button>` : ''}</td></tr>`;
@@ -3388,7 +3390,7 @@ function renderBatch() {
       <div class="box"><div class="k">製作進度</div><div class="v">${nDone} <small>/ ${nSteps} 步</small></div><div class="d"><div class="bar"><i style="width:${nSteps ? nDone / nSteps * 100 : 0}%"></i></div></div></div>
     </div>
     <div class="tscroll"><table style="margin-top:14px"><thead><tr><th>成品</th><th class="n">做幾次</th><th>品質</th><th class="n">產出</th><th class="n">每個成本<div class="dim">理想／實際</div></th><th class="n">買成品<div class="dim">每個最低價</div></th><th class="n">售價</th><th class="n">每個利潤<div class="dim">理想／實際</div></th><th class="n">利潤小計<div class="dim">理想／實際</div></th><th></th></tr></thead><tbody>` +
-    F.roots.map((r, i) => `<tr><td><span class="nm">${ic(r.it.id)}${name(r.it.id)}</span>${cpBtn(r.it.id)}${r.auto ? ` ${autoTag(r.it.id, r.auto)}` : r.buy ? ` <span class="tag t-buy">${r.it.buy ? '直接買' : RECIPES[r.it.id] ? '直接買成品' : '只能買'}</span>` : ''} <span class="dim">${RECIPES[r.it.id] ? RECIPES[r.it.id].map(x => x.j).join('／') : ''}${yieldOf(r.it.id) > 1 ? `・一次 ${yieldOf(r.it.id)} 個` : ''}</span></td>
+    F.roots.map((r, i) => `<tr class="${typeof invStock === 'function' && stockDone(r.it.id, r.made) ? 'st-has' : ''}"><td><span class="nm">${ic(r.it.id)}${name(r.it.id)}</span>${cpBtn(r.it.id)}${typeof invStock === 'function' ? stockTag(r.it.id, r.made, true) : ''}${r.auto ? ` ${autoTag(r.it.id, r.auto)}` : r.buy ? ` <span class="tag t-buy">${r.it.buy ? '直接買' : RECIPES[r.it.id] ? '直接買成品' : '只能買'}</span>` : ''} <span class="dim">${RECIPES[r.it.id] ? RECIPES[r.it.id].map(x => x.j).join('／') : ''}${yieldOf(r.it.id) > 1 ? `・一次 ${yieldOf(r.it.id)} 個` : ''}</span></td>
       <td class="n"><input type="number" min="1" value="${r.it.crafts}" data-bq="${i}" style="width:64px;padding:4px 6px">${r.it.buy || !RECIPES[r.it.id] ? ' <span class="dim">個</span>' : ''}${r.auto && !r.buy ? `<div class="dim">做 ${F.agg[r.it.id] ? F.agg[r.it.id].crafts : Math.ceil(r.made / yieldOf(r.it.id))} 次${F.agg[r.it.id] && F.agg[r.it.id].need > r.made ? '（含其他成品要用的）' : ''}</div>` : ''}</td>
       <td>${canHq(r.it.id) ? `<span class="seg sm" data-bpq="${i}"><button data-v="nq" class="${r.q === 'nq' ? 'on' : ''}">NQ</button><button data-v="hq" class="${r.q === 'hq' ? 'on' : ''}">HQ</button></span>` : '<span class="dim">只有 NQ</span>'}</td>
       <td class="n">${r.made}</td><td class="n pr">${fmt(r.iunit)}<div class="dim">${fmt(r.unit)}</div></td><td class="n pr">${fmt(r.mkt)}${saveTag(r)}</td><td class="n pr">${fmt(r.sell)}${r.capped ? '<div class="dim">上架價異常，改用成交均價</div>' : ''}</td>
@@ -4367,12 +4369,43 @@ function invAll() {
     const lc = invLoc(l); srcs[s] = (srcs[s] || 0) + 1; locs[lc] = (locs[lc] || 0) + 1;
     if (INV.offSrc.includes(s) || INV.offLoc.includes(lc)) return;
     const id = invId(nm); if (!id) { bad[nm] = (bad[nm] || 0) + q; return; }
-    const x = it[id + ':' + hq] || (it[id + ':' + hq] = { id, hq, qty: 0, by: {} });
+    const x = it[id + ':' + hq] || (it[id + ':' + hq] = { id, hq, qty: 0, by: {}, at: {} });
     x.qty += q; x.by[s] = (x.by[s] || 0) + q;
+    const ak = invLocLbl(l, lc) + '|' + s; x.at[ak] = (x.at[ak] || 0) + q; // 位置分布：給購物清單的「庫存有 N」顯示
   }));
   return INV.cache = { list: Object.values(it), srcs, locs, bad };
 }
 const invHas = () => Object.keys(INV.files).length > 0;
+// 位置的顯示名稱：房屋再分「已擺設」（Placed Items／Appearance）和「倉庫」（Storeroom）
+function invLocLbl(l, lc) {
+  lc = lc || invLoc(l);
+  if (lc === 'housing') return /Storeroom/i.test(l) ? '房屋倉庫' : '房屋已擺設';
+  return (INV_LOC.find(x => x[0] === lc) || [, '其他'])[1];
+}
+// 某樣道具在「我的庫存」裡（照庫存分頁勾選的角色與位置）：{ qty 總數, hq 其中 HQ, dist [[位置, 來源, 數量]] }；沒匯入或沒有回傳 null
+let invStockMemo = { c: null, m: {} };
+function invStock(id) {
+  if (!invHas()) return null;
+  const all = invAll(); if (invStockMemo.c !== all) invStockMemo = { c: all, m: {} };
+  if (id in invStockMemo.m) return invStockMemo.m[id];
+  let qty = 0, hq = 0; const d = {};
+  all.list.forEach(x => { if (x.id !== id) return; qty += x.qty; if (x.hq) hq += x.qty; Object.entries(x.at || {}).forEach(([k, q]) => d[k] = (d[k] || 0) + q); });
+  return invStockMemo.m[id] = qty ? { qty, hq, dist: Object.entries(d).map(([k, q]) => k.split('|').concat(q)).sort((a, b) => b[2] - a[2]) } : null;
+}
+// 購物清單用的「庫存有 N」標籤。root＝清單的成品：夠了標「已經有了」、不夠標「還差 M」；材料列附「算進我有」按鈕
+function stockTag(id, need, root) {
+  const s = invStock(id); if (!s) return '';
+  const tip = s.dist.map(([l, src, q]) => `${l}（${src}）${q}`).join('、'), hq = s.hq ? `，其中 HQ ${s.hq}` : '';
+  // 淡字：位置（來源）數量；房屋名稱縮短成「拉諾西亞 9-45」，完整名稱在滑過的提示裡
+  const sn = src => src.replace(/^(.+?) - Ward (\d+) (?:Subdivision )?(Plot|Apartment) (\d+)$/i, (m, a, w, t, n) => `${a} ${w}-${n}${/Apartment/i.test(t) ? ' 公寓' : ''}`);
+  const short = s.dist.slice(0, 3).map(([l, src, q]) => `${l}（${sn(src)}）${q}`).join('・') + (s.dist.length > 3 ? ` 等 ${s.dist.length} 處` : '');
+  const own = ownOf(id), btn = !root && !(own && own.qty === s.qty) ? ` <button class="link" data-owninv="${id}" title="把庫存數量 ${s.qty} 寫進「我有」">算進我有</button>` : '';
+  const tag = root && need != null && s.qty >= need ? `<span class="tag t-npc" title="${esc(tip)}"><b>已經有了</b>（庫存有 ${s.qty}${hq}）</span>`
+    : root && need != null ? `<span class="tag t-hq" title="${esc(tip)}">庫存有 ${s.qty}，實際只差 ${need - s.qty}${hq}</span> <span class="dim" style="font-size:12px">（清單數量沒有自動扣掉，要少買請改數量）</span>`
+    : `<span class="tag t-npc" title="${esc(tip)}">庫存有 ${s.qty}${hq}</span>`;
+  return ` ${tag}${btn}<div class="dim" style="font-size:12px" title="${esc(tip)}">${esc(short)}</div>`;
+}
+const stockDone = (id, need) => { const s = invStock(id); return !!(s && need != null && s.qty >= need); };
 // 每樣道具總共有幾個（NQ＋HQ），給其他分頁的「從我的庫存帶入」用
 function invMap() { const m = {}; invAll().list.forEach(x => m[x.id] = (m[x.id] || 0) + x.qty); return m; }
 
