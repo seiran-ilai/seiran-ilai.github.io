@@ -123,6 +123,7 @@ button.cmpo{cursor:pointer}button.cmpo:hover{border-color:var(--acc)}
 table.stree tr.st-alt td{color:var(--mute);font-size:13px;background:repeating-linear-gradient(135deg,transparent 0 6px,var(--soft) 6px 7px)}
 table.stree tr.st-alth td{padding-top:2px;padding-bottom:2px}
 .ico{width:20px;height:20px;border-radius:3px;vertical-align:-4px;margin-right:5px}
+.ico-ph{display:inline-block;box-sizing:border-box;background:rgba(128,128,128,.18);border:1px solid rgba(128,128,128,.35)}
 .chip .ico,.chipx .ico{width:16px;height:16px;vertical-align:-3px;margin-right:4px}
 .ownin{font-size:12px;color:var(--mute);white-space:nowrap;display:inline-flex;gap:4px;align-items:center}
 .ownin input{width:56px;padding:2px 5px;font-size:12px;text-align:right}
@@ -775,6 +776,15 @@ const S = { ownPanelOpen: true, altClosed: new Set(), showAlt: true, treeClosed:
 const craftables = Object.keys(RECIPES).map(Number).filter(id => ITEMS[id]);
 // 搜尋範圍：可製作的＋市場可交易的（不能製作的就用「怎麼買」模式）
 const searchables = Object.keys(ITEMS).map(Number);
+// 搜尋排序：可製作＞可交易＞不能交易又不能做
+const srank = id => RECIPES[id] ? 0 : marketable(id) ? 1 : 2;
+// 名稱正規化（全形半形、空白、大小寫）只算一次
+const SNM = new Map(), snm = id => { let v = SNM.get(id); if (v == null) { v = pnorm(name(id)); SNM.set(id, v); } return v; };
+function srchSugg(q, n) {
+  const k = pnorm(q); if (!k) return [];
+  const sc = id => snm(id) === k ? 0 : snm(id).startsWith(k) ? 1 : 2;
+  return searchables.filter(id => snm(id).includes(k)).sort((a, b) => sc(a) - sc(b) || srank(a) - srank(b) || name(a).length - name(b).length).slice(0, n || 40);
+}
 const srcHint = id => RECIPES[id] ? RECIPES[id].map(r => r.j).join('／') + (RECIPES[id][0].a > 1 ? `・一次 ${RECIPES[id][0].a} 個` : '') : (h => marketable(id) || h.length ? [marketable(id) ? '只能買' : '不能交易', ...h] : ['不能交易・商城／活動／兌換'])([npcPrice(id) && DATA.vend[id] ? 'NPC 有賣' : '', DATA.exch[id] ? '可兌換' : '', DATA.gc[id] ? '軍票' : '', DATA.fcc[id] ? '部隊點數' : '', DATA.gath[id] ? '可採集' : '', qaOf(id) ? qaOf(id).t : ''].filter(Boolean)).join('・');
 // 任務／成就獎勵（資料只收不能交易、又沒有其他來源的道具）：{ t: '任務獎勵'|'成就獎勵', n: 任務或成就名稱 }
 function qaOf(id) { const x = (DATA.qa || {})[id]; return x ? { t: x[0] === 'a' ? '成就獎勵' : '任務獎勵', n: x[1] } : null; }
@@ -782,9 +792,7 @@ let suggIdx = -1, suggList = [];
 $('#search').addEventListener('input', e => {
   const q = e.target.value.trim(), box = $('#sugg');
   if (!q) { box.style.display = 'none'; return; }
-  suggList = searchables.filter(id => name(id).includes(q))
-    .sort((a, b) => (name(a).startsWith(q) ? 0 : 1) - (name(b).startsWith(q) ? 0 : 1) || (RECIPES[a] || marketable(a) ? 0 : 1) - (RECIPES[b] || marketable(b) ? 0 : 1) || (RECIPES[a] ? 0 : 1) - (RECIPES[b] ? 0 : 1) || name(a).length - name(b).length)
-    .slice(0, 40);
+  suggList = srchSugg(q);
   suggIdx = -1;
   box.innerHTML = suggList.length ? suggList.map((id, i) =>
     `<div data-i="${i}"><span>${ic(id)}${name(id)}</span><small>${srcHint(id)}</small></div>`).join('')
@@ -1226,7 +1234,7 @@ function decoSync() {
 }
 // 裝潢部分已經不缺、又沒有自己加的數量：數量是 0，畫面改寫「裝潢清單已經不缺了」，讓使用者自己移除
 const decoZero = it => !!it.deco && !it.crafts;
-const decoItemNote = it => (it.deco ? `<div class="dim" style="font-size:12px;white-space:normal">其中 ${it.dsum || 0} 個是裝潢清單${Object.values(it.deco).map(e => `「${esc(e.nm)}」`).join('')}還缺的（跟著庫存自動更新）${it.crafts > (it.dsum || 0) ? `，另外 ${it.crafts - (it.dsum || 0)} 個是你自己加的` : ''}</div>` : '')
+const decoItemNote = it => (it.deco ? `<div class="dim" style="font-size:12px;white-space:normal">${(nm => it.dsum ? `其中 ${it.dsum} 個是裝潢清單${nm}還缺的（跟著庫存自動更新）${it.crafts > it.dsum ? `，另外 ${it.crafts - it.dsum} 個是你自己加的` : ''}` : `裝潢清單${nm}目前不缺${it.crafts > 0 ? `，這 ${it.crafts} 個是你自己加的` : ''}`)(Object.values(it.deco).map(e => `「${esc(e.nm)}」`).join(''))}</div>` : '')
   + (it.decoNote ? `<div class="dim" style="font-size:12px;white-space:normal">${esc(it.decoNote)}</div>` : '');
 const ownLeft = () => { const o = (S.P && S.P.own) || {}, m = {}; Object.keys(o).forEach(k => m[k] = o[k].qty); if (INVOWN) Object.keys(INVOWN).forEach(k => { m[k] = Math.max(0, INVOWN[k]); }); return m; }; // 自動扣庫存時：庫存與手動「我有」都已先分給成品，材料只用剩下的
 // 清單的成品／貼上素材先用庫存扣：HQ 需求只用 HQ 庫存，NQ 需求先用 NQ 再用 HQ；剩下的庫存給材料用（同一批不會算兩次）
@@ -1771,7 +1779,14 @@ const altShown = id => S.altClosed.has(id) ? false : S.altOpen.has(id) ? true : 
 const listShown = (id, adopted) => S.treeClosed.has(id) ? false : S.treeOpen.has(id) ? true : adopted && S.showList;
 // 道具圖示：用解包資料的圖示編號向 XIVAPI 取圖；載入失敗就隱藏，只顯示文字
 const iconUrl = id => { const n = ITEMS[id] && ITEMS[id][5]; if (!n) return ''; const s = String(n).padStart(6, '0'); return `https://xivapi.com/i/${s.slice(0, 3)}000/${s}.png`; };
-const ic = id => { const u = iconUrl(id); return u ? `<img class="ico" src="${u}" alt="" loading="lazy" width="20" height="20" onerror="this.remove()">` : ''; };
+// 圖示載入失敗（xivapi 一次要太多張時會擋）：先換 v2.xivapi 重試一次，再失敗就換成中性的灰框，不留空白
+const IC_PH = '<span class="ico ico-ph" title="沒有圖示"></span>';
+function icErr(im) {
+  const m = !im.dataset.r && im.src.match(/(\d{6})\.png/);
+  if (m) { im.dataset.r = 1; im.src = `https://v2.xivapi.com/api/asset?path=ui/icon/${m[1].slice(0, 3)}000/${m[1]}.tex&format=png`; return; }
+  im.outerHTML = IC_PH;
+}
+const ic = id => { const u = iconUrl(id); return u ? `<img class="ico" src="${u}" alt="" loading="lazy" width="20" height="20" onerror="icErr(this)">` : ITEMS[id] ? IC_PH : ''; };
 const starOn = id => { try { return (typeof ST !== 'undefined' ? ST.ids : LS.get('ffcc:stars', [])).includes(id); } catch (e) { return false; } };
 const starBtn = id => { const on = starOn(+id); return `<button class="star ${on ? 'on' : ''}" data-star="${+id}" title="${on ? '取消追蹤' : '加入追蹤'}">${on ? '★' : '☆'}</button>`; };
 // ---------- 取得方式：NPC 商店位置、兌換、採集 ----------
@@ -1836,6 +1851,15 @@ function srcTag(id, mode, j, o) {
 }
 // 買不到的東西怎麼取得：有 NPC／兌換／軍票／部隊點數／採集資料的列 srcLine（標籤和內容只出現一次）；都沒有的標「商城／其他」
 // line＝false 時不附 srcLine（呼叫端自己會接）
+// 完全買不到：不能製作、市場不能交易、NPC 也沒賣（購物清單的成品列直接標「買不到」，和「買不到、要另外取得」卡片一致）
+const isNA = id => !RECIPES[id] && !marketable(id) && !(npcPrice(id) && DATA.vend[id]); // 市場、NPC、製作都不行
+const noWay = id => isNA(id) && !srcWays(id).length; // 連兌換、採集、軍票、部隊點數、任務／成就獎勵都沒有
+const NA_TAG = '<span class="tag t-na">買不到</span>';
+const SRC_SHORT = { exch: '兌換', gc: '軍票', fc: '部隊點數', gath: '可採集' };
+// 市場、NPC、製作都不行的成品：有其他來源就標來源（兌換／採集／軍票／部隊點數／任務獎勵），都沒有才標「買不到」
+const naMain = id => { const w = srcWays(id)[0]; return w ? `<span class="tag ${w[2]}">${SRC_SHORT[w[0]] || (qaOf(id) || {}).t || w[1]}</span>` : NA_TAG; };
+// 有詳細來源列（srcLine，本身就帶來源標籤）就直接用，沒有才標「買不到」
+const naLine = id => srcLine(id) || `${NA_TAG} <span class="dim">取得方式見下方「買不到、要另外取得」</span>`;
 function naHow(id, line) {
   const sl = srcLine(id), also = srcTag(id, 'na', null, { noMain: true, noDetail: true });
   if (sl) return also + (line === false ? '' : sl);
@@ -2032,8 +2056,8 @@ function prodBuyBanner(F, tax) {
       return on ? `<span class="cmpo on">${t} <b>${fmt(v)}</b>・採用中${tag}</span>` : `<button class="cmpo" data-rbuy="${n.id}:${rbKey(n.id, k === 'buy')}">${t} <b>${fmt(v)}</b>${tag}</button>`;
     };
     return `<div class="mrow ${rb ? 'isbuy' : ''}"><span class="nm">${ic(n.id)}${name(n.id)}</span>${cpBtn(n.id)} <span class="dim">× ${n.need}${rr && rr.have ? `（要 ${rr.want}，庫存扣 ${rr.have}）` : ''}</span>${stk}
-      ${isAuto(n.id) ? autoTag(n.id) + ' ' : ''}${!RECIPES[n.id] ? `<span class="tag t-buy">只能買</span>${srcLine(n.id)}` : opt('craft', '用材料自己做', craft) + (buy == null ? `<span class="dim">市場上目前沒有 ${x ? x.q.toUpperCase() : ''} 成品可買</span>` : opt('buy', A ? '直接買' : `直接買成品（${x.q.toUpperCase()}）`, buy))}
-      <div class="dim mnote">${isAuto(n.id) ? AUTO_NOTE + ' ' : ''}${!RECIPES[n.id] && !marketable(n.id) && !(npcPrice(n.id) && DATA.vend[n.id]) ? '不能製作，市場和 NPC 也買不到；取得方式見下方「買不到、要另外取得」。' : !RECIPES[n.id] ? '不能製作，購物清單照最便宜的方式買（市場或 NPC 商店）；有軍票、兌換、採集等其他方式的會列在旁邊。' : rb ? `目前購物清單<b>只列成品</b>；要買材料自己做，按「用材料自己做」。${best === 'craft' ? '<span class="pos">（現在自己做比較便宜）</span>' : ''}` : `購物清單列的是<b>還要補的材料</b>（已扣掉「我有」的數量）。${best === 'buy' ? '<span class="neg">（現在直接買成品比較便宜）</span>' : ''}`}</div></div>`;
+      ${isAuto(n.id) ? autoTag(n.id) + ' ' : ''}${isNA(n.id) ? naLine(n.id) : !RECIPES[n.id] ? `<span class="tag t-buy">只能買</span>${srcLine(n.id)}` : opt('craft', '用材料自己做', craft) + (buy == null ? `<span class="dim">市場上目前沒有 ${x ? x.q.toUpperCase() : ''} 成品可買</span>` : opt('buy', A ? '直接買' : `直接買成品（${x.q.toUpperCase()}）`, buy))}
+      <div class="dim mnote">${isAuto(n.id) ? AUTO_NOTE + ' ' : ''}${isNA(n.id) ? (noWay(n.id) ? '' : '市場和 NPC 商店沒有賣，用上面列的方式取得。') : !RECIPES[n.id] ? '不能製作，購物清單照最便宜的方式買（市場或 NPC 商店）；有軍票、兌換、採集等其他方式的會列在旁邊。' : rb ? `目前購物清單<b>只列成品</b>；要買材料自己做，按「用材料自己做」。${best === 'craft' ? '<span class="pos">（現在自己做比較便宜）</span>' : ''}` : `購物清單列的是<b>還要補的材料</b>（已扣掉「我有」的數量）。${best === 'buy' ? '<span class="neg">（現在直接買成品比較便宜）</span>' : ''}`}</div></div>`;
   }).join('')}</div>`;
 }
 function shopTree(F, tax) {
@@ -2068,7 +2092,8 @@ function shopTree(F, tax) {
     }
     if (!isRoot && (n.mode === 'buy' || n.mode === 'na') && (gathOf(n.id) || exchOf(n.id).length || DATA.gc[n.id] || DATA.fcc[n.id] || (npcPrice(n.id) && DATA.vend[n.id]))) how += srcLine(n.id);
     const rb = isRoot && rootBuy(n.id);
-    if (rb && !RECIPES[n.id]) how = `<span class="tag t-buy">只能買</span>${F.npcPlan.some(x => x.id === n.id) ? ' <span class="tag t-npc">NPC 比市場便宜</span>' : ''}${srcLine(n.id)}${!F.npcPlan.some(x => x.id === n.id) && !(bmap[n.id] && bmap[n.id].mc && bmap[n.id].mc.cost < Infinity) ? ' <span class="dim">市場買不到，取得方式見下方「買不到、要另外取得」</span>' : ''}`;
+    if (isRoot && isNA(n.id)) how = naLine(n.id);
+    else if (rb && !RECIPES[n.id]) how = `<span class="tag t-buy">只能買</span>${F.npcPlan.some(x => x.id === n.id) ? ' <span class="tag t-npc">NPC 比市場便宜</span>' : ''}${srcLine(n.id)}${!F.npcPlan.some(x => x.id === n.id) && !(bmap[n.id] && bmap[n.id].mc && bmap[n.id].mc.cost < Infinity) ? ' <span class="dim">市場買不到，取得方式見下方「買不到、要另外取得」</span>' : ''}`;
     else if (rb && F.npcPlan.some(x => x.id === n.id)) how = `<span class="tag t-npc">NPC 商店 ${npcPrice(n.id)}G</span>${srcLine(n.id)}`;
     else if (rb) how = `<span class="tag t-buy">${isAuto(n.id) ? '市場直接買' : '直接買成品'}</span>${bmap[n.id] && bmap[n.id].mc && bmap[n.id].mc.have >= bmap[n.id].need ? ' <span class="tag t-npc">已買齊</span>' : ''}`;
     if (isRoot && isAuto(n.id)) how += ` ${autoTag(n.id)}`;
@@ -3494,7 +3519,7 @@ function renderBatch() {
       <div class="box"><div class="k">製作進度</div><div class="v">${nDone} <small>/ ${nSteps} 步</small></div><div class="d"><div class="bar"><i style="width:${nSteps ? nDone / nSteps * 100 : 0}%"></i></div></div></div>
     </div>
     <div class="tscroll"><table style="margin-top:14px"><thead><tr><th>成品</th><th class="n">做幾次</th><th>品質</th><th class="n">產出</th><th class="n">每個成本<div class="dim">理想／實際</div></th><th class="n">買成品<div class="dim">每個最低價</div></th><th class="n">售價</th><th class="n">每個利潤<div class="dim">理想／實際</div></th><th class="n">利潤小計<div class="dim">理想／實際</div></th><th></th></tr></thead><tbody>` +
-    F.roots.map((r, i) => `<tr class="${rootStkHas(F, r) ? 'st-has' : ''}"><td><span class="nm">${ic(r.it.id)}${name(r.it.id)}</span>${cpBtn(r.it.id)}${rootStkTag(F, r)}${r.auto ? ` ${autoTag(r.it.id, r.auto)}` : r.buy ? ` <span class="tag t-buy">${r.it.buy ? '直接買' : RECIPES[r.it.id] ? '直接買成品' : '只能買'}</span>` : ''} <span class="dim">${RECIPES[r.it.id] ? RECIPES[r.it.id].map(x => x.j).join('／') : ''}${yieldOf(r.it.id) > 1 ? `・一次 ${yieldOf(r.it.id)} 個` : ''}</span></td>
+    F.roots.map((r, i) => `<tr class="${rootStkHas(F, r) ? 'st-has' : ''}"><td><span class="nm">${ic(r.it.id)}${name(r.it.id)}</span>${cpBtn(r.it.id)}${rootStkTag(F, r)}${isNA(r.it.id) ? ` ${naMain(r.it.id)}` : r.auto ? ` ${autoTag(r.it.id, r.auto)}` : r.buy ? ` <span class="tag t-buy">${r.it.buy ? '直接買' : RECIPES[r.it.id] ? '直接買成品' : '只能買'}</span>` : ''} <span class="dim">${RECIPES[r.it.id] ? RECIPES[r.it.id].map(x => x.j).join('／') : ''}${yieldOf(r.it.id) > 1 ? `・一次 ${yieldOf(r.it.id)} 個` : ''}</span></td>
       <td class="n">${decoZero(r.it) ? `<span class="dim">裝潢清單已經不缺了</span> <button class="link" data-bdel="${i}">移除</button>` : `<input type="number" min="1" value="${r.it.crafts}" data-bq="${i}" style="width:64px;padding:4px 6px">${r.it.buy || !RECIPES[r.it.id] ? ' <span class="dim">個</span>' : ''}${decoItemNote(r.it)}`}${r.auto && !r.buy ? `<div class="dim">做 ${F.agg[r.it.id] ? F.agg[r.it.id].crafts : Math.ceil(r.made / yieldOf(r.it.id))} 次${F.agg[r.it.id] && F.agg[r.it.id].need > r.made ? '（含其他成品要用的）' : ''}</div>` : ''}</td>
       <td>${canHq(r.it.id) ? `<span class="seg sm" data-bpq="${i}"><button data-v="nq" class="${r.q === 'nq' ? 'on' : ''}">NQ</button><button data-v="hq" class="${r.q === 'hq' ? 'on' : ''}">HQ</button></span>` : '<span class="dim">只有 NQ</span>'}</td>
       <td class="n">${r.made}${r.have ? `<div class="dim">要 ${r.want}・庫存扣 ${r.have}</div>` : ''}</td><td class="n pr">${fmt(r.iunit)}<div class="dim">${fmt(r.unit)}</div></td><td class="n pr">${fmt(r.mkt)}${saveTag(r)}</td><td class="n pr">${fmt(r.sell)}${r.capped ? '<div class="dim">上架價異常，改用成交均價</div>' : ''}</td>
@@ -4066,7 +4091,7 @@ document.addEventListener('click', e => {
   e.stopPropagation(); e.preventDefault();
   const id = t.dataset.stkt, op = !STKO.has(id); op ? STKO.add(id) : STKO.delete(id);
   document.querySelectorAll(`[data-stkl="${id}"]`).forEach(x => x.style.display = op ? '' : 'none');
-  document.querySelectorAll(`[data-stkt="${id}"] .stkc`).forEach(x => x.textContent = ` ${op ? '▾' : '▸'}位置`);
+  document.querySelectorAll(`[data-stkt="${id}"] .stkc`).forEach(x => x.textContent = `${op ? '▾' : '▸'}位置`);
 }, true);
 document.addEventListener('keydown', e => { const t = e.target.closest && e.target.closest('[data-stkt]'); if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); t.click(); } });
 document.addEventListener('click', e => { const b = e.target.closest('[data-star]'); if (!b) return; e.preventDefault(); e.stopPropagation(); toggleStar(+b.dataset.star); }, true);
@@ -4200,7 +4225,7 @@ function fdRender() {
     + '</div>'; return; }
   let ids = ALL_IDS.filter(id => (!q || name(id).includes(q)) && (cat === 'all' || String(ITEMS[id][4]) === cat) && (src === 'all' || srcFlags(id)[src]));
   const rk = id => ITEMS[id][1] || RECIPES[id] ? 0 : 1;
-  ids.sort((a, b) => (q ? (name(a).startsWith(q) ? 0 : 1) - (name(b).startsWith(q) ? 0 : 1) : 0) || rk(a) - rk(b) || name(a).length - name(b).length || a - b);
+  const qk = q ? pnorm(q) : ''; ids.sort((a, b) => (qk ? (snm(a) === qk ? 0 : 1) - (snm(b) === qk ? 0 : 1) : 0) || (q ? (name(a).startsWith(q) ? 0 : 1) - (name(b).startsWith(q) ? 0 : 1) : 0) || rk(a) - rk(b) || name(a).length - name(b).length || a - b);
   const n = ids.length; ids = ids.slice(0, FD.shown);
   out.innerHTML = `<div class="card"><h2>搜尋結果 <span class="dim">${n} 項</span></h2><div class="fdlist">${ids.map(id => {
     const f = srcFlags(id), c = DATA.cats[ITEMS[id][4]];
@@ -4537,10 +4562,12 @@ function stkLine(id, hqOnly) {
   if (own) pre.push(`以你手動填的 ${own.qty} 個為準`);
   if (DOCC[id]) pre.push(`其中 ${DOCC[id]} 個留給裝潢清單${(DOCCN[id] || []).map(n => `「${esc(n)}」`).join('')}`);
   if (hqOnly) pre.push('這項要 HQ，只列 HQ');
-  const one = x => `<span class="stkp" style="white-space:nowrap"><span title="${esc(x.src)}">${TN[x.t] || '其他'} ${esc(invSrcShort(x.src))}</span> ${esc(invLocLbl('', x.lc))} <b>${x.q}</b>${!hqOnly && x.hq ? (x.hq === x.q ? ' HQ' : `（HQ ${x.hq}）`) : ''} ${exclBtn(id, x.src, x.lc)}</span>`;
   const more = ls.length > 6 && !STKM.has(String(id));
+  // 分隔的「・」放在前一處的 nowrap 裡，窄螢幕換行時不會單獨跑到下一行開頭；第 6 處後面的「・」跟著「還有幾處」一起顯示
+  const sep = i => i >= ls.length - 1 ? '' : i === 5 ? `<span class="stkx" style="${more ? 'display:none' : ''}">・</span>` : '・';
+  const one = (x, i) => `<span class="stkp" style="white-space:nowrap"><span title="${esc(x.src)}">${TN[x.t] || '其他'} ${esc(invSrcShort(x.src))}</span> ${esc(invLocLbl('', x.lc))} <b>${x.q}</b>${!hqOnly && x.hq ? (x.hq === x.q ? ' HQ' : `（HQ ${x.hq}）`) : ''} ${exclBtn(id, x.src, x.lc)}${sep(i)}</span>`;
   return (pre.length ? pre.join('；') + (ls.length ? `；${own ? '庫存在' : '放在'}：` : '') : ls.length ? '放在：' : '')
-    + ls.slice(0, 6).map(one).join('・') + (ls.length > 6 ? `<span class="stkx" style="${more ? 'display:none' : ''}">・${ls.slice(6).map(one).join('・')}</span>${more ? ` <button class="link" data-stkm="${id}">…還有 ${ls.length - 6} 處</button>` : ''}` : '');
+    + ls.slice(0, 6).map(one).join('') + (ls.length > 6 ? `<span class="stkx" style="${more ? 'display:none' : ''}">${ls.slice(6).map((x, j) => one(x, j + 6)).join('')}</span>${more ? ` <button class="link" data-stkm="${id}">…還有 ${ls.length - 6} 處</button>` : ''}` : '');
 }
 function stockTag(id, need, root, ded) {
   const s = invStock(id); if (!s) return '';
@@ -4559,7 +4586,7 @@ function stockTag(id, need, root, ded) {
     : `<span class="tag t-npc" title="${esc(tip)}">庫存有 ${s.qty}${hq}</span>`;
   // 點標籤展開／收起位置（手機和電腦都用點的）
   const op = STKO.has(String(id));
-  return ` <span class="stkt" data-stkt="${id}" role="button" tabindex="0" style="cursor:pointer" title="點一下看放在哪裡">${tag}<span class="stkc dim" style="font-size:12px;white-space:nowrap"> ${op ? '▾' : '▸'}位置</span></span>${btn}<div class="stkl dim" data-stkl="${id}" style="font-size:12px;margin-top:2px;${op ? '' : 'display:none'}">${stkLine(id, !!(ded && ded.hqOnly))}</div>`;
+  return ` <span class="stkt" data-stkt="${id}" role="button" tabindex="0" style="cursor:pointer" title="點一下看放在哪裡">${tag} <span class="stkc" style="font-size:12px;white-space:nowrap;color:var(--acc);text-decoration:underline">${op ? '▾' : '▸'}位置</span></span>${btn}<div class="stkl dim" data-stkl="${id}" style="font-size:12px;margin-top:2px;${op ? '' : 'display:none'}">${stkLine(id, !!(ded && ded.hqOnly))}</div>`;
 }
 // 每個來源是哪一種地點：角色／雇員（沿用清背包的 bagKinds）、公會（Free Company 位置）、房屋（Housing 位置）
 function invSrcType() {
@@ -5273,7 +5300,7 @@ let dPick = null, dSugg = [], dIdx = -1;
 $('#dSearch').addEventListener('input', e => {
   const q = e.target.value.trim(), box = $('#dSugg'); dPick = null; $('#dAdd').disabled = true;
   if (!q) { box.style.display = 'none'; return; }
-  dSugg = searchables.filter(id => name(id).includes(q)).sort((a, b) => (name(a).startsWith(q) ? 0 : 1) - (name(b).startsWith(q) ? 0 : 1) || name(a).length - name(b).length).slice(0, 40); dIdx = -1;
+  dSugg = srchSugg(q); dIdx = -1;
   box.innerHTML = dSugg.length ? dSugg.map((id, i) => `<div data-i="${i}"><span>${ic(id)}${name(id)}</span><small>${srcHint(id)}</small></div>`).join('') : '<div><small>找不到道具</small></div>';
   box.style.display = 'block';
 });
