@@ -131,7 +131,7 @@ table.stree tr.st-alth td{padding-top:2px;padding-bottom:2px}
 .ownpanel summary{cursor:pointer;font-weight:600;font-size:14px}
 table.stockt{margin-top:8px;font-size:13px}
 table.stockt td{padding:4px 8px}
-table.stockt input{width:64px;padding:2px 5px;font-size:13px;text-align:right}
+table.stockt input:not([type=checkbox]){width:64px;padding:2px 5px;font-size:13px;text-align:right}
 table.stockt input.has{border-color:var(--npc)}
 table.stockt tr.off td{opacity:.38}
 table.stockt tr.ok td:first-child{color:var(--npc)}
@@ -4397,7 +4397,7 @@ async function invLoad(force) {
   } catch (e) { st.className = 'status err'; st.textContent = '查價失敗：' + e.message; }
   finally { $('#invGo').disabled = false; }
   invRender();
-  if (INV.view === 'bag') invLoadBag(force); else if (INV.view !== 'sell') invLoadCraft(force);
+  if (INV.view === 'bag') invLoadBag(); else if (INV.view !== 'sell') invLoadCraft(force);
 }
 // Universalis 彙總資料裡某個品質的：最低上架、近期平均成交、日均成交量、最後成交時間
 function iPart(id, q) {
@@ -4428,8 +4428,12 @@ function invRenderCfg() {
   const fst = n => { const ss = [...new Set(INV.files[n].rows.map(r => r[0]))], old = ss.filter(s => use[s] !== n), by = [...new Set(old.map(s => use[s]))];
     const newest = Object.keys(INV.files).sort((a, b) => INV.files[b].at - INV.files[a].at)[0], only = n === newest ? [] : ss.filter(s => use[s] === n);
     const solo = only.length ? ` <span class="dim" title="較新的檔案裡沒有這些來源；如果是公會改名、雇員解雇或不用的角色，可以移除這個檔案">（${esc(only.join('、'))} 只在這個舊檔裡，較新的 ${esc(newest)} 沒有）</span>` : '';
-    return solo + (!old.length ? '' : old.length === ss.length ? ` <b class="neg">已被較新的 ${esc(by.join('、'))} 取代，可以移除</b>` : ` <span class="neg">其中 ${old.length} 個來源已被較新的 ${esc(by.join('、'))} 取代</span>`); };
+    const L = a => esc(a.join('、')), byT = `較新的 ${L(by)}`;
+    if (!old.length) return solo;
+    if (old.length === ss.length) return ` <b class="neg">裡面的 ${L(old)} 都改用${byT}，這個檔已經用不到，可以移除</b>`;
+    return ` <span class="neg">${L(old)} 改用${byT}；這個檔只剩 ${L(only)} 還在用</span>${only.length ? ` <span class="dim">（${byT} 裡沒有 ${L(only)}）</span>` : ''}`; };
   box.innerHTML = `
+    <div class="dim" style="margin-top:4px">同一個角色、雇員、公會或房屋出現在好幾個檔案時，只用<b>最新那個檔</b>裡它的資料（舊檔裡它的東西不再算）；不同角色身上有相同的道具，會各自算、再加總。</div>
     <div class="row" style="gap:8px;margin-top:4px"><span class="dim">已匯入：</span>${Object.entries(INV.files).map(([n, f]) => `<span class="tag dim">${esc(n)}・${f.rows.length} 筆・${f.imp ? '檔案時間 ' + ago(f.at).replace('更新', '').trim() : ago(f.at).replace('更新', '匯入')}${fst(n)} <button class="link" data-invdel="${esc(n)}" title="移除這個檔案">✕</button></span>`).join(' ')}<button class="link" data-invclear="1">全部清除</button></div>
     <div class="row" style="gap:12px;margin-top:8px"><span class="dim">要算進來的角色／雇員：</span>${Object.keys(all.srcs).sort().map(s => `<label class="chk"><input type="checkbox" data-isrc="${esc(s)}" ${INV.offSrc.includes(s) ? '' : 'checked'}>${esc(s)} <span class="dim">${esc(fileOf(s))}</span></label>`).join('')}</div>
     <div class="row" style="gap:12px;margin-top:6px"><span class="dim">要算進來的位置：</span>${INV_LOC.filter(([k]) => all.locs[k]).map(([k, t]) => `<label class="chk"><input type="checkbox" data-iloc="${k}" ${INV.offLoc.includes(k) ? '' : 'checked'}>${t} <span class="dim">${all.locs[k]}</span></label>`).join('')}</div>
@@ -4671,12 +4675,12 @@ const saveBagC = () => LS.set('ffcc:bagc', { bagTh: INV.bagTh, bagBase: INV.bagB
 const BAG = { done: LS.get('ffcc:bagdone', {}), ov: LS.get('ffcc:bagov', {}) };
 const saveBagS = () => { LS.set('ffcc:bagdone', BAG.done); LS.set('ffcc:bagov', BAG.ov); };
 const npcSell = (id, hq) => { const p = (ITEMS[id] && ITEMS[id][6]) || 0; return hq ? Math.ceil(p * 1.1) : p; };
-// 每個來源是角色還是雇員：有「Market」（雇員上架中）的是雇員，有兵裝庫／鞍囊／時裝箱的是角色
+// 每個來源是角色還是雇員：有兵裝庫／鞍囊／時裝箱的是角色，其餘（有背包的）都當雇員
 function bagKinds() {
   const use = invSrcFile(), k = {};
   Object.entries(INV.files).forEach(([fn, f]) => f.rows.forEach(([s, l]) => {
     if (use[s] !== fn) return;
-    if (/^Market/i.test(l)) k[s] = 'ret'; else if (!k[s] && /^(Armory|Saddlebag|Glamour|Armoire)/i.test(l)) k[s] = 'char';
+    if (/^(Armory|Saddlebag|Glamour|Armoire)/i.test(l)) k[s] = 'char'; else if (!k[s] && /^(Bag \d|Market)/i.test(l)) k[s] = 'ret';
   }));
   return k;
 }
@@ -4684,7 +4688,7 @@ function bagRows() {
   const use = invSrcFile(), kind = bagKinds(), it = {}, slot = {}, bad = {};
   Object.entries(INV.files).forEach(([fn, f]) => f.rows.forEach(([s, l, nm, hq, q]) => {
     if (use[s] !== fn || INV.offSrc.includes(s)) return;
-    const lc = invLoc(l), kd = kind[s] || 'char';
+    const lc = invLoc(l), kd = kind[s] || 'ret';
     if (!(lc === 'bag' || (lc === 'saddle' && INV.bagSad))) return;
     if (kd === 'ret' && !INV.bagRet) return;
     const sk = (kd === 'ret' ? '雇員 ' : '') + s + (lc === 'saddle' ? '・鞍囊' : '・背包'); slot[sk] = (slot[sk] || 0) + 1;
@@ -4707,7 +4711,8 @@ function bagPlan() {
   R.list.forEach(x => {
     const v = INV.at ? invVal(x) : { trade: marketable(x.id), none: true }, np = npcSell(x.id, x.hq), [ease, et] = bagEase(x.id, v);
     let act, why;
-    if (!v.trade) { act = np ? 'npc' : 'keep'; why = np ? '不能交易' : '不能交易、NPC 也不收'; }
+    if (!v.trade) { act = np && ease > 0 ? 'npc' : 'keep'; why = !np ? '不能交易、NPC 也不收：用不到就丟掉' : ease > 0 ? '不能交易' : '不能交易又不好取得，確認用不到再賣'; }
+    else if (!v.none && (v.stale || !v.vel) && sellNet(v.low || v.avg) * (INV.bagBase === 'unit' ? 1 : x.qty / x.slots) >= th && sellNet(v.low || v.avg) > np) { act = ease ? 'mkt' : 'keep'; why = `幾乎沒人買，但掛價 ${fmt(v.low || v.avg)}，${ease ? '可以掛著慢慢賣' : '不好取得，建議移到雇員保管'}`; }
     else if (v.none || v.stale || !v.vel) { act = np ? 'npc' : 'keep'; why = (v.none ? '查不到行情' : '幾乎沒人買') + (np ? '' : '、NPC 也不收：用不到就丟掉'); }
     else {
       const mk = INV.bagBase === 'unit' ? v.net : v.net * x.qty / x.slots;
@@ -4715,7 +4720,7 @@ function bagPlan() {
       else if (mk < th && !np) { act = 'mkt'; why = 'NPC 不收，只能上架'; }
       else if (mk < th && v.total >= th * 20) { act = 'mkt'; why = `單價低但整組值 ${fmt(v.total)}（NPC 只給 ${fmt(np * x.qty)}），上架比較划算${v.days > 7 ? '，約 ' + Math.ceil(v.days) + ' 天賣完' : ''}`; }
       else if (mk < th) { act = 'npc'; why = `${INV.bagBase === 'unit' ? '市場單價' : '一格總值'} ${fmt(mk)} 低於 ${fmt(th)}`; }
-      else { act = 'mkt'; why = ease ? '' : '不好取得，價格好再賣也可以'; }
+      else { act = 'mkt'; why = ease ? '' : '不好取得，可以等價格好再賣'; }
     }
     if (act === 'mkt' && ease === 0 && v.days > 14) { act = 'keep'; why = '不好取得又賣得慢，建議移到雇員保管'; }
     const k = x.id + ':' + x.hq, auto = act; if (BAG.ov[k]) act = BAG.ov[k];
@@ -4725,15 +4730,19 @@ function bagPlan() {
   R.list.sort((a, b) => (a.act === 'keep') - (b.act === 'keep') || b.ease - a.ease || ord[a.act] - ord[b.act] || b.slots - a.slots || (a.act === 'npc' ? a.npcTot - b.npcTot : (a.v.days || 0) - (b.v.days || 0)));
   return R;
 }
-async function invLoadBag(force) {
-  const ids = [...new Set(bagRows().list.map(x => x.id).filter(marketable))].filter(id => force || !(id in INV.A));
+async function invLoadBag() { // 只補查背包裡還沒查過的道具（「重新查價」時 invLoad 已經全部查過）
+  if (INV.cl) { INV.bagAgain = true; return; } // 查價中又改了範圍：查完再補一次
+  const ids = [...new Set(bagRows().list.map(x => x.id).filter(marketable))].filter(id => !(id in INV.A));
   if (ids.length && INV.scope) {
     const st = $('#invStatus'); INV.cl = true; invRenderTable();
-    try { Object.assign(INV.A, await iAgg(INV.scope, ids, { soft: true, onProgress: (d, n) => { st.textContent = `查詢背包裡 ${ids.length} 種道具的行情…（${d}/${n}）`; } })); }
-    catch (e) { st.className = 'status err'; st.textContent = '查價失敗：' + e.message; }
+    try {
+      Object.assign(INV.A, await iAgg(INV.scope, ids, { soft: true, onProgress: (d, n) => { st.textContent = `查詢背包裡 ${ids.length} 種道具的行情…（${d}/${n}）`; } })); ids.forEach(id => { if (!(id in INV.A)) INV.A[id] = null; });
+      st.className = 'status'; st.textContent = `已更新 ${new Date().toLocaleTimeString('zh-TW')}・${INV.scope}・賣出稅 ${Math.round(S.sellRate * 100)}%`;
+    } catch (e) { st.className = 'status err'; st.textContent = '查價失敗：' + e.message; }
     finally { INV.cl = false; }
   }
   invRenderTable();
+  if (INV.bagAgain) { INV.bagAgain = false; invLoadBag(); }
 }
 const BAG_ACT = { npc: ['賣 NPC', 'pos'], mkt: ['上架交易板', 'dim'], keep: ['留著／丟掉', 'neg'] };
 function bagHtml() {
@@ -4741,13 +4750,13 @@ function bagHtml() {
   const nN = live.filter(x => x.act === 'npc'), nM = live.filter(x => x.act === 'mkt');
   const box = (k, v, d) => `<div class="box"><div class="k">${k}</div><div class="v">${v}</div><div class="d">${d}</div></div>`;
   const cfg = `<div class="card"><div class="row" style="gap:14px">
-      <label>低於<input id="bagTh" type="number" min="0" step="100" value="${INV.bagTh}" style="width:90px">G 直接賣 NPC</label>
-      <label>比較<select id="bagBase"><option value="unit" ${INV.bagBase === 'unit' ? 'selected' : ''}>市場單價（每個）</option><option value="slot" ${INV.bagBase === 'slot' ? 'selected' : ''}>一格的總值</option></select></label>
+      <label>低於幾 G 直接賣 NPC<input id="bagTh" type="number" min="0" step="100" value="${INV.bagTh}" style="width:110px"></label>
+      <label>門檻依據<select id="bagBase"><option value="unit" ${INV.bagBase === 'unit' ? 'selected' : ''}>市場單價（每個）</option><option value="slot" ${INV.bagBase === 'slot' ? 'selected' : ''}>一格的總值</option></select></label>
       <label class="chk"><input type="checkbox" id="bagSad" ${INV.bagSad ? 'checked' : ''}>包含陸行鳥鞍囊</label>
       <label class="chk"><input type="checkbox" id="bagRet" ${INV.bagRet ? 'checked' : ''}>包含雇員背包</label>
     </div>
     <div class="dim" style="margin-top:6px">已用格數：${Object.entries(R.slot).map(([s, n]) => `${esc(s)} <b>${n}</b> 格`).join('・') || '—'}</div>
-    <div class="note">賣 NPC＝扣稅後的市場價低於門檻、14 天沒人買，或 NPC 收購價比市場高。排序：<b>好再取得的優先處理</b>（NPC 商店有賣 → 採集得到 → 市場上很好買），同等級裡先賣 NPC（馬上空出格子），再依佔用格數多到少。不好取得又賣得慢的東西建議留著、移到雇員。每列的處理方式都可以自己改。</div></div>`;
+    <div class="note">賣 NPC＝扣稅後的市場價低於門檻、查不到行情或 14 天沒人買（而且掛價也低於門檻），或 NPC 收購價比市場高；但單價低、整組值超過門檻 20 倍的，改成上架。NPC 不收的不會排進賣 NPC。排序：<b>好再取得的優先處理</b>（NPC 商店有賣 → 採集得到 → 市場上很好買），同等級裡先賣 NPC（馬上空出格子），再依佔用格數多到少。不好取得又賣得慢的東西建議留著、移到雇員。每列的處理方式都可以自己改。</div></div>`;
   const grid = `<div class="grid" style="margin-bottom:16px">
       ${box('全部處理完可空出', sumS(x => x.act !== 'keep') + ' 格', `已勾選完成 ${sumS(x => x.done)} 格`)}
       ${box('賣 NPC（還沒做）', nN.length + ' 種・' + nN.reduce((s, x) => s + x.slots, 0) + ' 格', '約 ' + fmt(nN.reduce((s, x) => s + x.npcTot, 0)) + ' G')}
@@ -4767,14 +4776,14 @@ function bagHtml() {
       <td class="n"><b>${x.act === 'npc' ? fmt(x.npcTot) : x.act === 'mkt' ? fmt(x.mktTot) : '—'}</b></td></tr>`; }).join('');
   const badN = Object.keys(R.bad).length;
   return cfg + grid + `<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px"><b>處理順序</b><span class="row"><button class="mini2" data-bagcopy="1">📋 複製清單</button><button class="mini2" data-bagclr="1">清除勾選</button>${Object.keys(BAG.ov).length ? '<button class="mini2" data-bagreset="1">處理方式改回建議</button>' : ''}</span></div>
-    <div class="tscroll"><table class="mt stockt"><thead><tr><th>完成</th><th>#</th><th>道具</th><th class="n">數量</th><th class="n">佔格</th><th>處理方式</th><th class="n">NPC 單價</th><th class="n">市場單價<br><span class="dim">扣稅後</span></th><th class="n">建議上架價</th><th class="n">這列可拿</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="tscroll"><table class="mt stockt"><thead><tr><th class="ck">完成</th><th>#</th><th>道具</th><th class="n">數量</th><th class="n">佔格</th><th>處理方式</th><th class="n">NPC 單價</th><th class="n">市場單價<br><span class="dim">扣稅後</span></th><th class="n">建議上架價</th><th class="n">預估可得</th></tr></thead><tbody>${rows}</tbody></table></div>
     <div class="note">NPC 單價：HQ 以 NQ 的 1.1 倍估。市場單價＝近期成交與最低上架取較低者，扣本週賣出稅 ${Math.round(S.sellRate * 100)}%。勾選和改過的處理方式會記在這台電腦，重新匯入 CSV 後還在；處理完一輪後按「清除勾選」。</div></div>
     ${badN ? `<details class="card"><summary>名稱對不上的道具（${badN} 種，共 ${Object.values(R.bad).reduce((s, n) => s + n, 0)} 格）</summary><div class="dim" style="margin-top:8px;line-height:2">${Object.keys(R.bad).map(esc).join('　')}</div><div class="note">多半是任務道具或不能交易的東西，請在遊戲裡自己看要不要丟。</div></details>` : ''}`;
 }
 function bagText() {
   const L = bagPlan().list.filter(x => !x.done), g = a => L.filter(x => x.act === a);
   const line = x => `□ ${name(x.id)}${x.hq ? '（HQ）' : ''} ×${x.qty}（${x.slots} 格）`;
-  return [['【賣 NPC】', g('npc').map(line)], ['【上架交易板】', g('mkt').map(x => line(x) + (x.v.trade && !x.v.none ? `　建議 ${fmt(x.v.list)}G` : ''))], ['【留著或丟掉】', g('keep').map(x => line(x) + (x.why ? '　' + x.why : ''))]]
+  return [['【賣 NPC】', g('npc').map(line)], ['【上架交易板】', g('mkt').map(x => line(x) + (x.v.trade && !x.v.none ? `　建議 ${fmt(x.v.list)}G` : ''))], ['【留著或丟掉】', g('keep').map(x => line(x) + (x.why && x.act === x.auto ? '　' + x.why : ''))]]
     .filter(([, a]) => a.length).map(([h, a]) => h + '\n' + a.join('\n')).join('\n\n');
 }
 async function invImport(fl) {
