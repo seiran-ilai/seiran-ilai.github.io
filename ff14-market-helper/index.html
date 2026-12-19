@@ -165,7 +165,7 @@ table.stt td{vertical-align:middle}
 table.stree td{padding:6px 8px;vertical-align:middle}
 table.stree tr.st-root td{background:var(--soft);font-weight:600}
 table.stree tr.st-own td{color:var(--mute)}
-tr.st-has td{opacity:.6}tr.st-has td .tag.t-npc{opacity:1}
+tr.st-has td{opacity:.6}.drow{padding:8px 0;border-bottom:1px solid var(--line)}.drow.dok{opacity:.8}.dloc{margin:4px 0 0 26px}.dloc>div{margin:2px 0}.mrow.st-has{opacity:.75}tr.st-has td .tag.t-npc{opacity:1}
 table.stree .br{color:var(--line);margin-right:4px}
 table.stree td.acts{white-space:nowrap}
 .mini2.owned{border-color:var(--npc);color:var(--npc)}
@@ -314,7 +314,7 @@ td.hprod{min-width:10em}
 <div class="sub">繁中服道具搜尋 × 陸行鳥市場即時價格：查怎麼取得、算合成成本、整理購物清單、看什麼好賣</div>
 
 <div class="topbar">
-  <div class="tabs"><button data-tab="find" class="on">🔍 搜尋</button><button data-tab="calc">成本計算</button><button data-tab="batch">購物清單 <span class="badge" id="bBadge"></span></button><button data-tab="mkt">市場趨勢</button><button data-tab="inv">🎒 我的庫存</button><button data-tab="vent">雇員探索</button><button data-tab="star">⭐ 追蹤 <span class="badge" id="stBadge"></span></button><button data-tab="alert">🔔 提醒 <span class="badge" id="aBadge"></span></button><span class="more"><button class="morebtn" id="moreBtn">更多 ▾</button><div class="moremenu" id="moreMenu" hidden><button data-tab="flower">花卉</button><button data-tab="gear">配裝</button></div></span></div>
+  <div class="tabs"><button data-tab="find" class="on">🔍 搜尋</button><button data-tab="calc">成本計算</button><button data-tab="batch">購物清單 <span class="badge" id="bBadge"></span></button><button data-tab="deco">🏠 裝潢清單</button><button data-tab="mkt">市場趨勢</button><button data-tab="inv">🎒 我的庫存</button><button data-tab="vent">雇員探索</button><button data-tab="star">⭐ 追蹤 <span class="badge" id="stBadge"></span></button><button data-tab="alert">🔔 提醒 <span class="badge" id="aBadge"></span></button><span class="more"><button class="morebtn" id="moreBtn">更多 ▾</button><div class="moremenu" id="moreMenu" hidden><button data-tab="flower">花卉</button><button data-tab="gear">配裝</button></div></span></div>
   <div class="tools"><button class="wbtn" id="wBtn" title="切換版面寬度"></button><button class="setbtn" id="taxBtn" title="陸行鳥每台伺服器、每個城市本週的賣出稅">％ 本週稅率</button><button class="setbtn" id="syncBtn" title="把清單、庫存、雇員等資料帶到另一台電腦">⇄ 備份／搬家</button><button class="setbtn" id="setBtn">⚙ 設定</button></div>
   <div class="card" id="taxPanel" hidden style="margin-top:10px">
     <div class="row" style="justify-content:space-between"><h2>本週賣出稅率（陸行鳥）</h2><button id="taxReload">重新整理</button></div>
@@ -435,6 +435,31 @@ td.hprod{min-width:10em}
 <div id="bPaste" class="card" hidden></div>
 <div id="bOut"></div>
 <div id="bHist"></div>
+</section>
+
+<section id="tab-deco" hidden>
+<div class="card">
+  <div class="row" style="justify-content:space-between">
+    <div class="row">
+      <label>清單<select id="dList"></select></label>
+      <input id="dName" style="width:160px" placeholder="清單名稱" aria-label="清單名稱">
+      <button id="dNew">新增清單</button>
+      <button class="mini" id="dDel">刪除清單</button>
+    </div>
+    <button class="primary" id="dGo">⟳ 重新查價</button>
+  </div>
+  <div class="dim" style="margin-top:6px">為一間房子規劃家具：哪些已經有、放在哪裡、還缺多少；缺的比較直接買或自己做，可以一鍵送到購物清單。</div>
+  <div class="divider"></div>
+  <div class="qrow">
+    <div class="qsearch"><input id="dSearch" placeholder="加入家具，例：卡邦庫爾檯燈" autocomplete="off"><div class="sugg" id="dSugg"></div></div>
+    <label class="inl">要<input id="dQty" type="number" min="1" value="1" style="width:70px">個</label>
+    <button id="dAdd" disabled>＋ 加入</button>
+    <button class="mini2" id="dPasteBtn">📋 貼上家具清單</button>
+  </div>
+  <div id="dPaste" hidden style="margin-top:10px"></div>
+  <div class="status" id="dStatus"></div>
+</div>
+<div id="dOut"></div>
 </section>
 
 <section id="tab-star" hidden>
@@ -941,7 +966,7 @@ function loadP() {
   S.P = shareOwn(P);
 }
 function saveP() { LS.set(pkey(), Object.assign({}, S.P, { bought: {}, gone: {}, npc: {} }, S.legacy || {})); saveOwn(); }
-Object.assign(S, LS.get('ffcc:shopset', {})); if (S.fewTol == null) S.fewTol = 10;
+Object.assign(S, LS.get('ffcc:shopset', {})); if (S.fewTol == null) S.fewTol = 10; if (S.invDed == null) S.invDed = true; // 購物清單自動扣掉「我的庫存」
 // 一鍵複製：任何 data-copy 按鈕
 let toastT;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1600); }
@@ -955,7 +980,7 @@ document.addEventListener('click', async e => {
   e.preventDefault(); e.stopPropagation();
   toast((await copyText(b.dataset.copy)) ? `已複製：${b.dataset.copy}` : '複製失敗，請手動選取文字');
 }, true);
-const saveShopSet = () => LS.set('ffcc:shopset', { shopN: S.shopN, hideDone: S.hideDone, view: S.view, buyMode: S.buyMode, showAlt: S.showAlt, showList: S.showList, fewWorlds: S.fewWorlds, fewTol: S.fewTol, ownPanelOpen: S.ownPanelOpen, ownView: S.ownView });
+const saveShopSet = () => LS.set('ffcc:shopset', { shopN: S.shopN, hideDone: S.hideDone, view: S.view, buyMode: S.buyMode, showAlt: S.showAlt, showList: S.showList, fewWorlds: S.fewWorlds, fewTol: S.fewTol, ownPanelOpen: S.ownPanelOpen, ownView: S.ownView, invDed: S.invDed });
 document.querySelectorAll('.seg[data-k="buyMode"] button').forEach(x => x.classList.toggle('on', x.dataset.v === S.buyMode));
 
 // ---------- 計價 ----------
@@ -1107,9 +1132,10 @@ const rbKey = (id, buy) => buy ? '1' : isAuto(id) ? 'c' : '0';
 const AUTO_NOTE = '這是「貼上素材清單」匯入的素材（數量以「個」計），會自動比較直接買與自己做，選比較便宜的；想固定用某一種，直接按上面的選項，之後可按「恢復自動」。';
 function autoDecide() {
   const P = S.P || {}, ctx = ctxOf(), A = {};
-  L().items.forEach(it => {
+  L().items.forEach((it, i) => {
     if (!it.buy || !RECIPES[it.id]) return;
-    const made = it.crafts, q = canHq(it.id) ? (it.q || S.prodQ) : 'nq';
+    const made = it.crafts - (RINV ? RINV[i].have : 0); if (made <= 0) return; // 庫存已經夠了
+    const q = canHq(it.id) ? (it.q || S.prodQ) : 'nq';
     const root = solveOwned(it.id, made, ctx, new Set(), true, ownLeft());
     const mc = marketCost(it.id, made, q, ctx.tax), np = q !== 'hq' && npcPrice(it.id) && DATA.vend[it.id] ? npcPrice(it.id) * made : null;
     const mkt = [mc && mc.cost < Infinity ? mc.cost : null, np].filter(v => v != null).sort((a, b) => a - b)[0];
@@ -1158,7 +1184,68 @@ function plan(over) {
 // 先決定每個節點怎麼取得，再沿著實際採用的路線，由上往下把庫存分配掉：
 // 有半成品就少做幾次、下層原料跟著減少；同一樣東西在多處用到時，庫存不會重複計算。
 const boughtQ = () => { const b = (S.P && S.P.bought) || {}, m = {}; Object.values(b).forEach(x => { if (x && x.item) m[x.item] = (m[x.item] || 0) + (x.qty || 0); }); return m; };
-const ownLeft = () => { const o = (S.P && S.P.own) || {}, m = {}; Object.keys(o).forEach(k => m[k] = o[k].qty); return m; };
+// INVOWN：購物清單「自動扣掉我的庫存」時，材料可以用的庫存（成品已先分走）；手動填過「我有」的以手動為準。只在 withB 期間有值
+let INVOWN = null, RINV = null;
+// 裝潢清單送來的購物清單項目：it.deco＝{裝潢清單id: { w: 要的總數, nm: 清單名, last: 上次算出還缺的 }}，it.dsum＝裝潢部分還缺的合計
+// 不存固定數字：每次計算前用那張裝潢清單現在的規則（選的房子、別的房子擺著的算不算、「不算」）重算「有」，
+// 裝潢部分＝max(0, w − 有)；其餘（crafts − dsum）是自己加的數量，不變。DOCC＝庫存裡留給房子的數量，購物清單不能再扣
+let DECO_OK = false, DOCC = {}, DOCCN = {};
+// items：購物清單項目（會直接改）。回傳 { ch 有沒有變, occ 留給房子的數量, occN 留給哪幾張裝潢清單 }
+// w（要的總數）即時讀裝潢清單現在那一項的數量：裝潢清單改少，購物清單跟著少；移除的項目當 0
+function decoApply(items) {
+  let ch = false; const avail = {}, occ = {}, occN = {};
+  items.forEach(it => {
+    if (!it.deco) return;
+    const base = Math.max(0, it.crafts - (it.dsum || 0)); let D = 0, extra = 0;
+    Object.keys(it.deco).forEach(k => {
+      const e = it.deco[k], dl = DECO.lists[k];
+      if (!dl) { extra += e.last || 0; it.decoNote = `原本有 ${e.last || 0} 個是裝潢清單「${e.nm}」還缺的，那張裝潢清單已刪除，改成一般數量`; delete it.deco[k]; ch = true; return; }
+      if (e.nm !== dl.name) { e.nm = dl.name; ch = true; }
+      const di = dl.items.find(x => x.id === it.id), w = di ? di.n : 0;
+      if (e.w !== w) { e.w = w; ch = true; }
+      if (!(it.id in avail)) { const s = typeof invStock === 'function' ? invStock(it.id) : null; avail[it.id] = s ? s.qty : 0; }
+      const use = w ? Math.min(w, decoRow(dl, { id: it.id, n: w }).have, avail[it.id]) : 0;
+      avail[it.id] -= use; occ[it.id] = (occ[it.id] || 0) + use;
+      if (use) (occN[it.id] || (occN[it.id] = [])).push(dl.name);
+      if (e.last !== w - use) { e.last = w - use; ch = true; }
+      D += w - use;
+    });
+    if (!Object.keys(it.deco).length) { delete it.deco; delete it.dsum; } else if (it.dsum !== D) { it.dsum = D; ch = true; }
+    const c = base + extra + D;
+    if (c !== it.crafts) { it.crafts = c; ch = true; }
+  });
+  return { ch, occ, occN };
+}
+function decoSync() {
+  DOCC = {}; DOCCN = {};
+  if (!DECO_OK) return;
+  const r = decoApply(L().items); DOCC = r.occ; DOCCN = r.occN;
+  if (r.ch) saveLists();
+}
+// 裝潢部分已經不缺、又沒有自己加的數量：數量是 0，畫面改寫「裝潢清單已經不缺了」，讓使用者自己移除
+const decoZero = it => !!it.deco && !it.crafts;
+const decoItemNote = it => (it.deco ? `<div class="dim" style="font-size:12px;white-space:normal">其中 ${it.dsum || 0} 個是裝潢清單${Object.values(it.deco).map(e => `「${esc(e.nm)}」`).join('')}還缺的（跟著庫存自動更新）${it.crafts > (it.dsum || 0) ? `，另外 ${it.crafts - (it.dsum || 0)} 個是你自己加的` : ''}</div>` : '')
+  + (it.decoNote ? `<div class="dim" style="font-size:12px;white-space:normal">${esc(it.decoNote)}</div>` : '');
+const ownLeft = () => { const o = (S.P && S.P.own) || {}, m = {}; Object.keys(o).forEach(k => m[k] = o[k].qty); if (INVOWN) Object.keys(INVOWN).forEach(k => { m[k] = Math.max(0, INVOWN[k]); }); return m; }; // 自動扣庫存時：庫存與手動「我有」都已先分給成品，材料只用剩下的
+// 清單的成品／貼上素材先用庫存扣：HQ 需求只用 HQ 庫存，NQ 需求先用 NQ 再用 HQ；剩下的庫存給材料用（同一批不會算兩次）
+// 回傳 { rinv: 每一項（照清單順序）扣掉幾個, pool: 剩下給材料的庫存 }
+// 手動填過「我有」的道具：手動數量取代庫存，成為這樣道具唯一的持有量（品質不分，HQ 需求也可以用）；成品先扣、材料用剩下的
+function invDedPlan() {
+  if (!S.invDed || typeof invHas !== 'function' || !invHas()) return null;
+  const tot = {}, hq = {}, man = (S.P && S.P.own) || {};
+  invAll().list.forEach(x => { tot[x.id] = (tot[x.id] || 0) + x.qty; if (x.hq) hq[x.id] = (hq[x.id] || 0) + x.qty; });
+  Object.keys(man).forEach(k => { tot[k] = hq[k] = +man[k].qty || 0; });
+  // 留給裝潢清單的庫存先拿掉（先拿 NQ），其餘項目只能扣剩下的
+  Object.keys(DOCC).forEach(k => { const t = tot[k] || 0, o = Math.min(DOCC[k], t), fromN = Math.min(o, t - (hq[k] || 0)); tot[k] = t - o; if (hq[k]) hq[k] -= o - fromN; });
+  const rinv = L().items.map(it => {
+    const want = it.crafts * (it.buy ? 1 : yieldOf(it.id)), needHq = canHq(it.id) && (it.q || S.prodQ) === 'hq';
+    // 裝潢清單還缺的部分（dsum）已經是扣掉庫存後的差額，不再扣；只扣自己加的部分
+    const h = hq[it.id] || 0, n = (tot[it.id] || 0) - h, take = Math.min(Math.max(0, want - (it.deco ? it.dsum || 0 : 0)), needHq ? h : n + h);
+    if (take) { const useN = needHq ? 0 : Math.min(take, n); hq[it.id] = h - (take - useN); tot[it.id] -= take; }
+    return { want, have: take, hqOnly: needHq };
+  });
+  return { rinv, pool: tot };
+}
 const ownPrice = id => (S.P.own && S.P.own[id] ? S.P.own[id].price : 0);
 function solveOwned(id, need, ctx, stack, isRoot, left) {
   const take = isRoot ? 0 : Math.min(need, left[id] || 0);
@@ -1780,7 +1867,7 @@ function ownIn(id, need) {
 // 庫存面板（樹狀）：照配方一路展開到最底層，填了某一層的數量，底下「還要準備」會自動重算；
 // 不用再準備的列會變暗。水晶類不放進樹裡，改在最下面顯示合計。
 function stockRows(F) {
-  const roots = F.root ? [[F.root.id, F.root.need]] : F.roots.filter(r => !(r.it.buy && r.buy)).map(r => [r.it.id, r.made]); // 決定直接買的素材不展開
+  const roots = F.root ? [[F.root.id, F.root.need]] : F.roots.filter(r => !(r.it.buy && r.buy) && !r.done).map(r => [r.it.id, r.made]); // 決定直接買的素材、庫存已經夠的成品不展開
   const left = ownLeft(), bq = boughtQ(), rows = [], cry = {};
   Object.keys(bq).forEach(k => left[k] = (left[k] || 0) + bq[k]);
   const walk = (id, need, lv, stack) => {
@@ -1898,7 +1985,7 @@ function itemBlock(F, b, tax, compact) {
   const prog = Math.min(mc.have, b.need);
   return `<div class="item ${done ? 'done' : ''} ${compact ? 'compact' : ''}">
     <div class="ih">
-      <div>${compact ? '' : `<span class="nm">${ic(b.id)}${name(b.id)}</span>${cpBtn(b.id)}${typeof invStock === 'function' ? (F.roots && F.roots.some(r => r.it.id === b.id) ? stockTag(b.id, b.need, true) : stockTag(b.id, null, false)) : ''}`}${mc.hq ? ' <span class="tag t-hq">HQ</span>' : ''}${mc.single && !mc.single.rejected ? ` <span class="tag t-npc" title="原本最便宜要跑 ${mc.single.from} 台伺服器">${esc(mc.single.world)} 一次買齊${mc.single.extra > 0 ? `・多花 ${fmt(Math.round(mc.single.extra))}` : ''}</span>` : mc.single && mc.single.rejected ? ` <span class="tag" title="超過「貴多少以內可接受」">要跑 ${mc.single.from} 台（在 ${esc(mc.single.world)} 買齊要多 ${fmt(Math.round(mc.single.extra))}）</span>` : ''}${!compact && F.usedBy && F.usedBy[b.id] ? ` <span class="dim">用於 ${[...F.usedBy[b.id]].map(name).join('、')}</span>` : ''}　<span class="dim">要買 ${b.need}・已買 ${prog}/${b.need}${mc.got > b.need ? `・上架要整筆買，會多 ${mc.got - b.need} 個可留著` : ''}${mc.short ? '・上架量不足' : ''}・${ago(mc.updated)}</span>${done ? ' <span class="tag t-npc">已買齊</span>' : ''}</div>
+      <div>${compact ? '' : `<span class="nm">${ic(b.id)}${name(b.id)}</span>${cpBtn(b.id)}${typeof invStock === 'function' ? (F.roots && F.roots.some(r => r.it.id === b.id) ? rootStkTag(F, F.roots.find(r => r.it.id === b.id)) : stockTag(b.id, null, false)) : ''}`}${mc.hq ? ' <span class="tag t-hq">HQ</span>' : ''}${mc.single && !mc.single.rejected ? ` <span class="tag t-npc" title="原本最便宜要跑 ${mc.single.from} 台伺服器">${esc(mc.single.world)} 一次買齊${mc.single.extra > 0 ? `・多花 ${fmt(Math.round(mc.single.extra))}` : ''}</span>` : mc.single && mc.single.rejected ? ` <span class="tag" title="超過「貴多少以內可接受」">要跑 ${mc.single.from} 台（在 ${esc(mc.single.world)} 買齊要多 ${fmt(Math.round(mc.single.extra))}）</span>` : ''}${!compact && F.usedBy && F.usedBy[b.id] ? ` <span class="dim">用於 ${[...F.usedBy[b.id]].map(name).join('、')}</span>` : ''}　<span class="dim">要買 ${b.need}・已買 ${prog}/${b.need}${mc.got > b.need ? `・上架要整筆買，會多 ${mc.got - b.need} 個可留著` : ''}${mc.short ? '・上架量不足' : ''}・${ago(mc.updated)}</span>${done ? ' <span class="tag t-npc">已買齊</span>' : ''}</div>
       <div class="ir"><span class="dim">用量成本 ${fmt(mc.cost)}</span><b>${mc.pay ? '要付 ' + fmt(mc.pay) : '已付清'}</b>
         ${compact ? '' : ownIn(b.id, b.need + (ownOf(b.id) ? ownOf(b.id).qty : 0))}
         <button class="mini2" data-mtoggle="${b.id}">＋ 記錄實際購買</button>
@@ -1932,11 +2019,13 @@ function prodBuyBanner(F, tax) {
     const x = info[n.id], rb = rootBuy(n.id), A = isAuto(n.id) && AUTO[n.id];
     const craft = A ? (A.craft != null ? A.craft : Infinity) : n.cost, buy = A ? A.mkt : x && x.cost != null ? x.cost : null;
     const best = A ? A.best : buy == null ? 'craft' : craft <= buy ? 'craft' : 'buy';
+    const rr = F.roots ? F.roots.find(r => r.root === n) : null, stk = rootStkTag(F, rr);
+    if (rr && rr.done) return `<div class="mrow st-has"><span class="nm">${ic(n.id)}${name(n.id)}</span>${cpBtn(n.id)} <span class="dim">× ${rr.want}</span>${stk}</div>`; // 庫存已經夠：不用做也不用買
     const opt = (k, t, v) => {
       const on = (k === 'buy') === rb, tag = buy == null ? '' : k === best ? ' <span class="tag t-npc">最划算</span>' : ` <span class="dim">貴 ${fmt(Math.abs(craft - buy))}</span>`;
       return on ? `<span class="cmpo on">${t} <b>${fmt(v)}</b>・採用中${tag}</span>` : `<button class="cmpo" data-rbuy="${n.id}:${rbKey(n.id, k === 'buy')}">${t} <b>${fmt(v)}</b>${tag}</button>`;
     };
-    return `<div class="mrow ${rb ? 'isbuy' : ''}"><span class="nm">${ic(n.id)}${name(n.id)}</span>${cpBtn(n.id)} <span class="dim">× ${n.need}</span>
+    return `<div class="mrow ${rb ? 'isbuy' : ''}"><span class="nm">${ic(n.id)}${name(n.id)}</span>${cpBtn(n.id)} <span class="dim">× ${n.need}${rr && rr.have ? `（要 ${rr.want}，庫存扣 ${rr.have}）` : ''}</span>${stk}
       ${isAuto(n.id) ? autoTag(n.id) + ' ' : ''}${!RECIPES[n.id] ? `<span class="tag t-buy">只能買</span>${srcLine(n.id)}` : opt('craft', '用材料自己做', craft) + (buy == null ? `<span class="dim">市場上目前沒有 ${x ? x.q.toUpperCase() : ''} 成品可買</span>` : opt('buy', A ? '直接買' : `直接買成品（${x.q.toUpperCase()}）`, buy))}
       <div class="dim mnote">${isAuto(n.id) ? AUTO_NOTE + ' ' : ''}${!RECIPES[n.id] && !marketable(n.id) && !(npcPrice(n.id) && DATA.vend[n.id]) ? '不能製作，市場和 NPC 也買不到；取得方式見下方「買不到、要另外取得」。' : !RECIPES[n.id] ? '不能製作，購物清單照最便宜的方式買（市場或 NPC 商店）；有軍票、兌換、採集等其他方式的會列在旁邊。' : rb ? `目前購物清單<b>只列成品</b>；要買材料自己做，按「用材料自己做」。${best === 'craft' ? '<span class="pos">（現在自己做比較便宜）</span>' : ''}` : `購物清單列的是<b>還要補的材料</b>（已扣掉「我有」的數量）。${best === 'buy' ? '<span class="neg">（現在直接買成品比較便宜）</span>' : ''}`}</div></div>`;
   }).join('')}</div>`;
@@ -1977,7 +2066,7 @@ function shopTree(F, tax) {
     else if (rb && F.npcPlan.some(x => x.id === n.id)) how = `<span class="tag t-npc">NPC 商店 ${npcPrice(n.id)}G</span>${srcLine(n.id)}`;
     else if (rb) how = `<span class="tag t-buy">${isAuto(n.id) ? '市場直接買' : '直接買成品'}</span>${bmap[n.id] && bmap[n.id].mc && bmap[n.id].mc.have >= bmap[n.id].need ? ' <span class="tag t-npc">已買齊</span>' : ''}`;
     if (isRoot && isAuto(n.id)) how += ` ${autoTag(n.id)}`;
-    if (isRoot && pinfo[n.id] && RECIPES[n.id]) {
+    if (isRoot && pinfo[n.id] && RECIPES[n.id] && !(F.roots && F.roots.some(r => r.root === n && r.done))) { // 庫存已經夠的不用比較
       const x = pinfo[n.id], A = isAuto(n.id) && AUTO[n.id];
       const cc = A ? (A.craft != null ? A.craft : Infinity) : n.cost, bc = A ? A.mkt : x.cost;
       if (bc != null) how += `<div class="alts"><span class="dim">比較：</span>${[['0', '用材料自己做', cc], ['1', A ? '直接買' : `直接買成品（${x.q.toUpperCase()}）`, bc]].map(([k, t, v]) => {
@@ -1992,10 +2081,11 @@ function shopTree(F, tax) {
     const adopted = n.mode === 'buy' && bmap[n.id] && bmap[n.id].mc;
     const lb = adopted ? bmap[n.id] : (n.o && n.o.buy && n.mode !== 'own' && !isRoot ? { id: n.id, need: q, mc: n.o.buy } : null);
     const openable = lb && !blockShown.has(n.id), lshown = openable && listShown(n.id, !!adopted);
-    const stk = typeof invStock === 'function' && n.mode !== 'free' ? stockTag(n.id, isRoot ? n.need : null, isRoot) : '';
-    rows += `<tr class="st ${n.mode === 'own' ? 'st-own' : ''} ${isRoot ? 'st-root' : ''} ${isRoot && stk && stockDone(n.id, n.need) ? 'st-has' : ''}">
+    const rr = isRoot && F.roots ? F.roots.find(r => r.root === n) : null;
+    const stk = typeof invStock !== 'function' || n.mode === 'free' ? '' : rr ? rootStkTag(F, rr) : stockTag(n.id, isRoot ? n.need : null, isRoot);
+    rows += `<tr class="st ${n.mode === 'own' && !rr ? 'st-own' : ''} ${isRoot ? 'st-root' : ''} ${rr ? (rootStkHas(F, rr) ? 'st-has' : '') : isRoot && stk && stockDone(n.id, n.need) ? 'st-has' : ''}">
       <td style="padding-left:${8 + lv * 22}px">${lv ? '<span class="br">└</span>' : ''}<span class="nm">${ic(n.id)}${name(n.id)}</span>${cpBtn(n.id)}
-        <span class="dim">× ${n.need}${own ? `（已有 ${own}${q ? `，還要 ${q}` : ''}）` : ''}</span>${stk}</td>
+        <span class="dim">× ${rr && rr.have ? `${rr.want}（庫存扣 ${rr.have}${rr.made ? `，還要 ${rr.made}` : ''}）` : n.need}${own ? `（已有 ${own}${q ? `，還要 ${q}` : ''}）` : ''}</span>${stk}</td>
       <td>${how}</td>
       <td class="n">${fmt(rb && F.npcPlan.some(x => x.id === n.id) ? F.npcPlan.find(x => x.id === n.id).cost : rb && pinfo[n.id] && pinfo[n.id].cost != null ? pinfo[n.id].cost : n.cost)}${isRoot && isAuto(n.id) && !rb && c && c.recipe.a > 1 && c.crafts * c.recipe.a > n.need ? `<div class="dim">整批 ${fmt(c.batch)}（多做 ${c.crafts * c.recipe.a - n.need} 個）</div>` : ''}</td>
       <td class="n acts">${isRoot || n.mode === 'free' ? '' : ownIn(n.id, n.need)}${openable ? ` <button class="mini2" data-topen="${n.id}" data-open="${lshown ? 1 : 0}">${lshown ? '收起上架' : adopted ? '看上架' : '看市場上架'}</button>` : ''}</td></tr>`;
@@ -2049,6 +2139,7 @@ function shopCard(F, tax) {
       <label>上架預設顯示<select data-set="shopN">${sel('shopN', [['plan', '只看建議購買'], [5, '最便宜 5 筆'], [10, '最便宜 10 筆']])}</select></label>
       ${S.view === 'tree' ? `<label class="chk"><input type="checkbox" data-set="showList" ${S.showList ? 'checked' : ''}>直接顯示要買的上架</label><label class="chk"><input type="checkbox" data-set="showAlt" ${S.showAlt ? 'checked' : ''}>展開半成品的原料（一路到最底層）</label>` : ''}
       ${S.view === 'item' ? `<label class="chk"><input type="checkbox" data-set="hideDone" ${S.hideDone ? 'checked' : ''}>隱藏已買齊的素材</label>` : ''}
+      ${typeof invHas === 'function' && invHas() && F.roots ? `<label class="chk" title="用「我的庫存」（照庫存分頁勾選的角色、位置與「不算」設定）扣掉已經有的數量；手動填過「我有」的以手動為準"><input type="checkbox" data-set="invDed" ${S.invDed ? 'checked' : ''}>自動扣掉我的庫存</label>` : ''}
       <label class="chk" title="同一項素材能在一台伺服器買齊、而且只貴一點（在設定的比例內，或多花不到 1,000 金）時，就整份改在那台買，不用為了省一點點跑兩台"><input type="checkbox" data-set="fewWorlds" ${S.fewWorlds ? 'checked' : ''}>少跑伺服器</label>
       ${S.fewWorlds ? `<label>貴多少以內可接受<select data-set="fewTol">${sel('fewTol', [[5, '5%'], [10, '10%'], [20, '20%'], [50, '50%'], [1000, '不限（一律一台買齊）']])}</select></label>` : ''}
     </div>
@@ -2407,7 +2498,7 @@ function showTab(t) {
   document.querySelectorAll('.tabs button[data-tab]').forEach(x => x.classList.toggle('on', x.dataset.tab === t));
   const inMore = ['flower', 'gear'].includes(t), mb = $('#moreBtn');
   mb.classList.toggle('on', inMore); mb.textContent = inMore ? `${{ flower: '花卉', gear: '配裝' }[t]} ▾` : '更多 ▾'; $('#moreMenu').hidden = true;
-  ['find', 'calc', 'batch', 'mkt', 'flower', 'gear', 'alert', 'star', 'vent', 'inv'].forEach(k => $('#tab-' + k).hidden = t !== k);
+  ['find', 'calc', 'batch', 'deco', 'mkt', 'flower', 'gear', 'alert', 'star', 'vent', 'inv'].forEach(k => $('#tab-' + k).hidden = t !== k);
   window.scrollTo(0, 0);
 }
 
@@ -2794,19 +2885,21 @@ function batchScopeChanged() { loadBP(); if (L().items.length) batchFetch(true);
 
 // 套用製作清單的資料來跑共用的計價函式
 function withB(fn) {
-  const k = { M: S.M, P: S.P, o: S.overrides, iv: S.itemView, picked: S.picked, au: AUTO };
+  const k = { M: S.M, P: S.P, o: S.overrides, iv: S.itemView, picked: S.picked, au: AUTO, io: INVOWN, ri: RINV };
   S.M = B.M; S.P = B.P; S.overrides = L().ovr || {}; S.itemView = B.itemView;
-  try { AUTO = null; AUTO = autoDecide(); return fn(); } finally { S.M = k.M; S.P = k.P; S.overrides = k.o; S.itemView = k.iv; S.picked = k.picked; AUTO = k.au; }
+  try { decoSync(); const dp = invDedPlan(); INVOWN = dp && dp.pool; RINV = dp && dp.rinv; AUTO = null; AUTO = autoDecide(); return fn(); }
+  finally { S.M = k.M; S.P = k.P; S.overrides = k.o; S.itemView = k.iv; S.picked = k.picked; AUTO = k.au; INVOWN = k.io; RINV = k.ri; }
 }
 // 清單總表標題：自己做的成品和直接買的素材分開寫（數量單位不同，不合計）
 function rootSum(F) {
   const pr = F.roots.filter(r => RECIPES[r.it.id] && !r.it.buy), nm = F.roots.length - pr.length;
-  return [pr.length ? `${pr.length} 種成品（共 ${pr.reduce((s, r) => s + r.made, 0)} 個）` : '', nm ? `${nm} 種素材` : ''].filter(Boolean).join('・') || '0 種成品';
+  const hv = pr.reduce((s, r) => s + (r.have || 0), 0);
+  return [pr.length ? `${pr.length} 種成品（共 ${pr.reduce((s, r) => s + (r.want != null ? r.want : r.made), 0)} 個${hv ? `，庫存已有 ${hv}` : ''}）` : '', nm ? `${nm} 種素材` : ''].filter(Boolean).join('・') || '0 種成品';
 }
 // 清單總表：自己做和直接買成品比，哪個省、省多少。主要標籤用實際成本（扣掉「我有」、已買照實際價），
 // 旁邊淡字附不計「我有」的理想成本比較，兩者不同時才顯示
 function saveTag(r) {
-  if (!RECIPES[r.it.id] || r.buy || r.auto || r.mkt == null) return '';
+  if (!RECIPES[r.it.id] || r.buy || r.auto || r.done || r.mkt == null) return '';
   const word = (u, dim) => { const d = Math.round(r.mkt - u); return d > 0 ? (dim ? `自己做省 ${fmt(d)}` : `<span class="tag t-craft">自己做省 ${fmt(d)}</span>`) : d < 0 ? (dim ? `直接買省 ${fmt(-d)}` : `<span class="tag t-buy">直接買省 ${fmt(-d)}</span>`) : dim ? '差不多' : '<span class="dim">差不多</span>'; };
   const main = r.unit < Infinity ? word(r.unit) : '', ideal = r.iunit < Infinity ? word(r.iunit, true) : '';
   const same = r.unit < Infinity && r.iunit < Infinity && Math.round(r.mkt - r.unit) === Math.round(r.mkt - r.iunit);
@@ -2814,10 +2907,12 @@ function saveTag(r) {
 }
 function batchPlan(ideal) {
   return withB(() => {
-    if (ideal) S.P = { bought: {}, gone: B.P.gone, npc: {}, own: {}, bm: B.P.bm };
+    if (ideal) { S.P = { bought: {}, gone: B.P.gone, npc: {}, own: {}, bm: B.P.bm }; INVOWN = null; RINV = null; } // 不計我有：庫存也不扣
     const ctx = ctxOf(), tax = ctx.tax;
     const left = ownLeft();
-    const roots = L().items.map(it => { const made = it.crafts * (it.buy ? 1 : yieldOf(it.id)) /* buy 項目的數量單位是「個」 */; return { it, made, root: solveOwned(it.id, made, ctx, new Set(), true, left) }; });
+    // want＝清單要的數量（buy 項目的單位是「個」）；有開「自動扣掉我的庫存」時，made＝扣掉庫存後實際要做／買的數量，done＝庫存已經夠了
+    const roots = L().items.map((it, i) => { const want = it.crafts * (it.buy ? 1 : yieldOf(it.id)), d = RINV && RINV[i], made = want - (d ? d.have : 0);
+      return { it, want, made, dsum: it.deco ? it.dsum || 0 : 0, have: d ? d.have : null, hqOnly: d ? d.hqOnly : false, done: !!d && made <= 0, root: solveOwned(it.id, made, ctx, new Set(), true, left) }; });
     const buy = {}, npc = {}, na = {}, crafts = [], usedBy = {};
     const walk = (n, rid, isRoot) => {
       if (n.mode === 'craft') { crafts.push(n); n.o.craft.kids.forEach(k => walk(k, rid, false)); return; }
@@ -2827,14 +2922,13 @@ function batchPlan(ideal) {
       else if (n.mode === 'npc') npc[n.id] = (npc[n.id] || 0) + q;
       else if (n.mode === 'na') na[n.id] = (na[n.id] || 0) + q;
     };
-    const rq = it => canHq(it.id) ? (it.q || S.prodQ) : 'nq', crafted = roots.filter(r => !rootBuy(r.it.id)), bought = roots.filter(r => rootBuy(r.it.id)), bq = {};
+    const rq = it => canHq(it.id) ? (it.q || S.prodQ) : 'nq', crafted = roots.filter(r => !r.done && !rootBuy(r.it.id)), bought = roots.filter(r => !r.done && rootBuy(r.it.id)), bq = {};
     crafted.forEach(r => walk(r.root, r.it.id, true));
     // 共用半成品合併計算：把所有成品的需求加總後再決定做幾次（例如兩個成品各要 1 個、一次產 3 個 → 只做 1 次），
     // 原料的購買量也跟著用合併後的次數算，不會多買。
-    // 只有自己做的成品不扣「我有」；直接買的素材（貼上的、只能買的）被別的成品用到時要照常扣。
-    // 決定自己做的貼上素材也一樣：只有貼上的數量那份不扣，被別的成品用到的那份照常扣（和決定直接買時一致）
-    const modeOf = {}, recOf = {}, autoQ = {}, rootIds = new Set(crafted.filter(r => !isAuto(r.it.id)).map(r => r.it.id));
-    crafted.forEach(r => { if (isAuto(r.it.id)) autoQ[r.it.id] = (autoQ[r.it.id] || 0) + r.made; });
+    // 自己做的成品（含決定自己做的貼上素材）：清單上那份不扣「我有」，被別的成品當材料用的那份照常扣（剩餘庫存給材料用，不會多買）
+    const modeOf = {}, recOf = {}, autoQ = {};
+    crafted.forEach(r => { autoQ[r.it.id] = (autoQ[r.it.id] || 0) + r.made; });
     const scan = n => {
       if (n.mode !== 'own' && !modeOf[n.id]) { modeOf[n.id] = n.mode; if (n.mode === 'craft') recOf[n.id] = n.o.craft.recipe; }
       if (n.mode === 'craft') n.o.craft.kids.forEach(scan);
@@ -2849,8 +2943,7 @@ function batchPlan(ideal) {
     const seenIds = new Set(Object.keys(modeOf).map(Number)); Object.keys(recOf).forEach(id => recOf[id].i.forEach(([g]) => seenIds.add(g)));
     [...seenIds].sort((a, b) => hOf(b) - hOf(a)).forEach(id => {
       let q = demand[id] || 0; if (!q) return;
-      if (id in autoQ) q -= Math.min(Math.max(0, q - autoQ[id]), ownQ[id] || 0);
-      else if (!rootIds.has(id)) q -= Math.min(q, ownQ[id] || 0);
+      q -= id in autoQ ? Math.min(Math.max(0, q - autoQ[id]), ownQ[id] || 0) : Math.min(q, ownQ[id] || 0);
       if (!q) return;
       const m = modeOf[id];
       if (m === 'craft') { const r = recOf[id], c = Math.ceil(q / r.a); agg[id] = { need: q, crafts: c }; r.i.forEach(([g, amt]) => demand[g] = (demand[g] || 0) + amt * c); }
@@ -2876,9 +2969,10 @@ function batchPlan(ideal) {
       r.profit = r.sell != null ? sellNet(r.sell) - r.unit : null;
       const m1 = RECIPES[r.it.id] && marketCost(r.it.id, 1, r.q, tax); r.mkt = m1 && m1.cost < Infinity ? m1.cost : null; // 直接買一個成品（依這行的品質）
       r.short = !(r.cost < Infinity);
+      if (r.done) { r.cost = 0; r.unit = 0; r.sell = null; r.profit = null; r.short = false; } // 庫存已經夠：不計花費、不算利潤
     });
     const cost = roots.reduce((s, r) => s + r.cost, 0);
-    return { root: null, roots, cost, pay, buyPlan, npcPlan, na, crafts, usedBy, agg, made: roots.reduce((s, r) => s + r.made, 0) };
+    return { ded: !!RINV, root: null, roots, cost, pay, buyPlan, npcPlan, na, crafts, usedBy, agg, made: roots.reduce((s, r) => s + r.made, 0) };
   });
 }
 // 製作順序：依「離原料的層數」分階段（先做半成品），同階段再依職業分組
@@ -2915,7 +3009,7 @@ function sellOutCard(F, spent) {
   const pm = v => `<span class="${v >= 0 ? 'pos' : 'neg'}">${v >= 0 ? '+' : ''}${fmt(v)}</span>`;
   return `<div class="card"><h2>上架賣出</h2><div class="hint">建議上架價＝目前最低上架 −1（上架價異常時改用成交均價）。賣掉之後填「已賣出數量」和「實際售價」，就會算出實際收入（已扣賣出稅 ${Math.round(S.sellRate * 100)}%）與實際利潤；成本用這份清單的實際花費。</div>
     <div class="tscroll"><table class="lt"><thead><tr><th>成品</th><th class="n">做出</th><th class="n">建議上架價</th><th class="n">已賣出</th><th class="n">實際售價</th><th class="n">實際收入</th></tr></thead><tbody>` +
-    F.roots.filter(r => !r.it.buy).map(r => { // 直接買的素材不是拿來賣的
+    F.roots.filter(r => !r.it.buy && !r.done).map(r => { // 直接買的素材不是拿來賣的；庫存已經夠、沒有要做的也不列
       const id = r.it.id, s = sold[id] || {}, k = Math.min(s.n || 0, r.made), p = s.p > 0 ? s.p : r.sell;
       return `<tr><td>${ic(id)}${name(id)}${cpBtn(id)}${r.q === 'hq' && canHq(id) ? ' <span class="tag t-hq">HQ</span>' : ''}</td><td class="n">${r.made}</td>
         <td class="n pr">${fmt(r.sell)}${r.capped ? '<div class="dim">上架價異常，改用成交均價</div>' : ''}</td>
@@ -3358,6 +3452,7 @@ function renderHist() {
 function renderBatch() {
   if (!$('#tab-batch')) return;
   MCC = new WeakMap();
+  decoSync(); // 裝潢清單送來的數量先跟裝潢清單同步（還在查價時也一樣）
   saveLists();
   const items = L().items;
   if (!items.length) {
@@ -3370,9 +3465,9 @@ function renderBatch() {
   if (miss.length && !B.err) { $('#bOut').innerHTML = '<div class="card"><p class="dim">價格查詢中…</p></div>'; if (!B.loading) setTimeout(() => batchFetch(false), 0); return; }
   const F = batchPlan(); withB(() => rememberPlan(F));
   const FI = batchPlan(true), tax = $('#tax').checked, done = L().done || (L().done = {});
-  F.roots.forEach((r, i) => { const ri = FI.roots[i]; r.iunit = ri.unit; r.iprofit = ri.profit; });
+  F.roots.forEach((r, i) => { const ri = FI.roots[i]; r.iunit = ri.unit; r.iprofit = r.done ? null : ri.profit; }); // 庫存已經夠的不算利潤
   const hasBuy = Object.keys(B.P.bought).length + Object.keys(B.P.npc).length + withB(() => ownCnt(ownScope(F), B.P.own)) > 0;
-  const iprofit = FI.roots.reduce((s, r) => s + (r.profit != null ? r.profit * r.made : 0), 0);
+  const iprofit = FI.roots.reduce((s, r, i) => s + (r.profit != null && !F.roots[i].done ? r.profit * r.made : 0), 0);
   const stages = craftStages(F);
   const nSteps = stages.reduce((s, a) => s + a.length, 0), nDone = stages.reduce((s, a) => s + a.filter(x => done[x.id]).length, 0);
   const spent = Object.values(B.P.bought).reduce((s, b) => s + b.qty * b.price, 0) * (tax ? 1.05 : 1) + Object.entries(B.P.npc).reduce((s, [id, q]) => s + q * npcPrice(+id), 0);
@@ -3390,10 +3485,10 @@ function renderBatch() {
       <div class="box"><div class="k">製作進度</div><div class="v">${nDone} <small>/ ${nSteps} 步</small></div><div class="d"><div class="bar"><i style="width:${nSteps ? nDone / nSteps * 100 : 0}%"></i></div></div></div>
     </div>
     <div class="tscroll"><table style="margin-top:14px"><thead><tr><th>成品</th><th class="n">做幾次</th><th>品質</th><th class="n">產出</th><th class="n">每個成本<div class="dim">理想／實際</div></th><th class="n">買成品<div class="dim">每個最低價</div></th><th class="n">售價</th><th class="n">每個利潤<div class="dim">理想／實際</div></th><th class="n">利潤小計<div class="dim">理想／實際</div></th><th></th></tr></thead><tbody>` +
-    F.roots.map((r, i) => `<tr class="${typeof invStock === 'function' && stockDone(r.it.id, r.made) ? 'st-has' : ''}"><td><span class="nm">${ic(r.it.id)}${name(r.it.id)}</span>${cpBtn(r.it.id)}${typeof invStock === 'function' ? stockTag(r.it.id, r.made, true) : ''}${r.auto ? ` ${autoTag(r.it.id, r.auto)}` : r.buy ? ` <span class="tag t-buy">${r.it.buy ? '直接買' : RECIPES[r.it.id] ? '直接買成品' : '只能買'}</span>` : ''} <span class="dim">${RECIPES[r.it.id] ? RECIPES[r.it.id].map(x => x.j).join('／') : ''}${yieldOf(r.it.id) > 1 ? `・一次 ${yieldOf(r.it.id)} 個` : ''}</span></td>
-      <td class="n"><input type="number" min="1" value="${r.it.crafts}" data-bq="${i}" style="width:64px;padding:4px 6px">${r.it.buy || !RECIPES[r.it.id] ? ' <span class="dim">個</span>' : ''}${r.auto && !r.buy ? `<div class="dim">做 ${F.agg[r.it.id] ? F.agg[r.it.id].crafts : Math.ceil(r.made / yieldOf(r.it.id))} 次${F.agg[r.it.id] && F.agg[r.it.id].need > r.made ? '（含其他成品要用的）' : ''}</div>` : ''}</td>
+    F.roots.map((r, i) => `<tr class="${rootStkHas(F, r) ? 'st-has' : ''}"><td><span class="nm">${ic(r.it.id)}${name(r.it.id)}</span>${cpBtn(r.it.id)}${rootStkTag(F, r)}${r.auto ? ` ${autoTag(r.it.id, r.auto)}` : r.buy ? ` <span class="tag t-buy">${r.it.buy ? '直接買' : RECIPES[r.it.id] ? '直接買成品' : '只能買'}</span>` : ''} <span class="dim">${RECIPES[r.it.id] ? RECIPES[r.it.id].map(x => x.j).join('／') : ''}${yieldOf(r.it.id) > 1 ? `・一次 ${yieldOf(r.it.id)} 個` : ''}</span></td>
+      <td class="n">${decoZero(r.it) ? `<span class="dim">裝潢清單已經不缺了</span> <button class="link" data-bdel="${i}">移除</button>` : `<input type="number" min="1" value="${r.it.crafts}" data-bq="${i}" style="width:64px;padding:4px 6px">${r.it.buy || !RECIPES[r.it.id] ? ' <span class="dim">個</span>' : ''}${decoItemNote(r.it)}`}${r.auto && !r.buy ? `<div class="dim">做 ${F.agg[r.it.id] ? F.agg[r.it.id].crafts : Math.ceil(r.made / yieldOf(r.it.id))} 次${F.agg[r.it.id] && F.agg[r.it.id].need > r.made ? '（含其他成品要用的）' : ''}</div>` : ''}</td>
       <td>${canHq(r.it.id) ? `<span class="seg sm" data-bpq="${i}"><button data-v="nq" class="${r.q === 'nq' ? 'on' : ''}">NQ</button><button data-v="hq" class="${r.q === 'hq' ? 'on' : ''}">HQ</button></span>` : '<span class="dim">只有 NQ</span>'}</td>
-      <td class="n">${r.made}</td><td class="n pr">${fmt(r.iunit)}<div class="dim">${fmt(r.unit)}</div></td><td class="n pr">${fmt(r.mkt)}${saveTag(r)}</td><td class="n pr">${fmt(r.sell)}${r.capped ? '<div class="dim">上架價異常，改用成交均價</div>' : ''}</td>
+      <td class="n">${r.made}${r.have ? `<div class="dim">要 ${r.want}・庫存扣 ${r.have}</div>` : ''}</td><td class="n pr">${fmt(r.iunit)}<div class="dim">${fmt(r.unit)}</div></td><td class="n pr">${fmt(r.mkt)}${saveTag(r)}</td><td class="n pr">${fmt(r.sell)}${r.capped ? '<div class="dim">上架價異常，改用成交均價</div>' : ''}</td>
       <td class="n pr">${pf(r.iprofit)}<div>${pf(r.profit, true)}</div></td>
       <td class="n">${r.iprofit == null ? '—' : pf(r.iprofit * r.made, false, true)}<div>${r.profit == null ? '—' : pf(r.profit * r.made, true, true)}</div></td>
       <td class="n"><button class="link" data-bview="${r.it.id}">細看</button>　<button class="link" data-bdel="${i}">移除</button></td></tr>`).join('') +
@@ -3440,7 +3535,10 @@ $('#bOut').addEventListener('change', e => {
     if (!s.n && !s.p) delete sold[id];
     saveLists(); afterTap(renderBatch);
   }
-  else if (t.dataset.bq != null) { L().items[+t.dataset.bq].crafts = Math.max(1, parseInt(t.value) || 1); saveLists(); renderListSel(); afterTap(renderBatch); }
+  else if (t.dataset.bq != null) { const it = L().items[+t.dataset.bq], v = Math.max(1, parseInt(t.value) || 1), dm = it.deco ? it.dsum || 0 : 0;
+    // 裝潢清單送來的項目：填的是總數，裝潢還缺的部分不能在這裡減少（要少買請改裝潢清單）
+    if (v < dm) { toast(`這項有 ${dm} 個是裝潢清單還缺的，不能在這裡減少；要少買請到裝潢清單改數量`); t.value = dm; }
+    it.crafts = Math.max(v, dm); delete it.decoNote; saveLists(); renderListSel(); afterTap(renderBatch); }
   else if (t.dataset.done) { const done = L().done || (L().done = {}); if (t.checked) done[t.dataset.done] = 1; else delete done[t.dataset.done]; saveLists(); afterTap(renderBatch); }
 });
 loadBP(); renderListSel(); saveLists(); updateSetSum(); renderHist(); applyW(LS.get('ffcc:width', 'wide'));
@@ -3951,6 +4049,17 @@ function toggleStar(id) {
   toast(ST.ids.includes(id) ? `已加入追蹤：${name(id)}` : `已取消追蹤：${name(id)}`);
   if (!$('#tab-star').hidden) stLoad();
 }
+// 購物清單庫存標籤：點了展開位置、再點收起；「還有 K 處」點了全部列出（只改畫面，不重畫）
+document.addEventListener('click', e => {
+  const m = e.target.closest('[data-stkm]');
+  if (m) { e.stopPropagation(); STKM.add(m.dataset.stkm); document.querySelectorAll(`[data-stkl="${m.dataset.stkm}"]`).forEach(l => { l.querySelectorAll('.stkx').forEach(x => x.style.display = ''); l.querySelectorAll('[data-stkm]').forEach(x => x.remove()); }); return; }
+  const t = e.target.closest('[data-stkt]'); if (!t || e.target.closest('button,a,input')) return;
+  e.stopPropagation(); e.preventDefault();
+  const id = t.dataset.stkt, op = !STKO.has(id); op ? STKO.add(id) : STKO.delete(id);
+  document.querySelectorAll(`[data-stkl="${id}"]`).forEach(x => x.style.display = op ? '' : 'none');
+  document.querySelectorAll(`[data-stkt="${id}"] .stkc`).forEach(x => x.textContent = ` ${op ? '▾' : '▸'}位置`);
+}, true);
+document.addEventListener('keydown', e => { const t = e.target.closest && e.target.closest('[data-stkt]'); if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); t.click(); } });
 document.addEventListener('click', e => { const b = e.target.closest('[data-star]'); if (!b) return; e.preventDefault(); e.stopPropagation(); toggleStar(+b.dataset.star); }, true);
 // 搜尋加入
 let stList = [];
@@ -4306,15 +4415,20 @@ if (!INV.hsOn) {
   INV.offSrc = INV.offSrc.filter(s => !fcSrc.has(s) && !invHouseSrc(s));
   INV.hsOn = 1; LS.set('ffcc:inv', { files: INV.files, offSrc: INV.offSrc, offLoc: INV.offLoc, sort: INV.sort, minV: INV.minV, hsOn: 1 });
 }
-const saveINV = () => { INV.cache = null; LS.set('ffcc:inv', { files: INV.files, offSrc: INV.offSrc, offLoc: INV.offLoc, sort: INV.sort, minV: INV.minV, hsOn: INV.hsOn }); };
-const INV_LOC = [['bag', '背包'], ['saddle', '陸行鳥鞍囊'], ['crystal', '水晶'], ['fc', '公會箱'], ['market', '雇員上架中'], ['gear', '身上裝備'], ['armory', '兵裝庫'], ['glam', '時裝箱／收藏櫃'], ['cur', '貨幣'], ['housing', '房屋（擺設與倉庫）'], ['other', '其他']];
+// 房屋拆成「已擺設」「倉庫」兩個勾選：原本關掉「房屋」的，兩個都關（只做一次）
+if (!INV.hs2) { if (INV.offLoc.includes('housing')) INV.offLoc = INV.offLoc.filter(k => k !== 'housing').concat(['hplaced', 'hstore']); INV.hs2 = 1; INV.hs2New = 1; }
+// excl：設成「不算」的道具，'道具id|來源|位置類別'
+INV.excl = INV.excl || [];
+const saveINV = () => { INV.cache = null; LS.set('ffcc:inv', { files: INV.files, offSrc: INV.offSrc, offLoc: INV.offLoc, sort: INV.sort, minV: INV.minV, hsOn: INV.hsOn, hs2: INV.hs2, excl: INV.excl }); };
+if (INV.hs2New) { delete INV.hs2New; if (Object.keys(INV.files).length) saveINV(); } // 遷移完當下就存，不等下次改設定
+const INV_LOC = [['bag', '背包'], ['saddle', '陸行鳥鞍囊'], ['crystal', '水晶'], ['fc', '公會箱'], ['market', '雇員上架中'], ['gear', '身上裝備'], ['armory', '兵裝庫'], ['glam', '時裝箱／收藏櫃'], ['cur', '貨幣'], ['hplaced', '房屋已擺設'], ['hstore', '房屋倉庫'], ['other', '其他']];
 function invLoc(l) {
   if (/^Bag \d/i.test(l)) return 'bag';
   if (/^Saddlebag/i.test(l)) return 'saddle';
   if (/^(Free Company - )?Crystals/i.test(l)) return 'crystal';
   if (/^Free Company Chest/i.test(l)) return 'fc';
   if (/Currency|Gil/i.test(l)) return 'cur';
-  if (/^Housing /i.test(l)) return 'housing';
+  if (/^Housing /i.test(l)) return /Storeroom/i.test(l) ? 'hstore' : 'hplaced'; // 已擺設（Placed Items／Appearance）與倉庫（Storeroom）分開勾選
   if (/^Market/i.test(l)) return 'market';
   if (/^Equipped/i.test(l)) return 'gear';
   if (/^Armory/i.test(l)) return 'armory';
@@ -4363,26 +4477,28 @@ function invSrcFile() {
 // 依目前勾選的角色／雇員與位置合併；同一個檔案裡的列全部照算，不去重
 function invAll() {
   if (INV.cache) return INV.cache;
-  const use = invSrcFile(), srcs = {}, locs = {}, it = {}, bad = {};
+  const use = invSrcFile(), srcs = {}, locs = {}, it = {}, bad = {}, ex = new Set(INV.excl || []);
   Object.entries(INV.files).forEach(([fn, f]) => f.rows.forEach(([s, l, nm, hq, q]) => {
     if (use[s] !== fn) return;
     const lc = invLoc(l); srcs[s] = (srcs[s] || 0) + 1; locs[lc] = (locs[lc] || 0) + 1;
     if (INV.offSrc.includes(s) || INV.offLoc.includes(lc)) return;
     const id = invId(nm); if (!id) { bad[nm] = (bad[nm] || 0) + q; return; }
+    if (ex.has(id + '|' + s + '|' + lc)) return; // 使用者設成「不算」的
     const x = it[id + ':' + hq] || (it[id + ':' + hq] = { id, hq, qty: 0, by: {}, at: {} });
     x.qty += q; x.by[s] = (x.by[s] || 0) + q;
-    const ak = invLocLbl(l, lc) + '|' + s; x.at[ak] = (x.at[ak] || 0) + q; // 位置分布：給購物清單的「庫存有 N」顯示
+    const ak = lc + '|' + s; x.at[ak] = (x.at[ak] || 0) + q; // 位置分布：給購物清單的「庫存有 N」顯示
   }));
   return INV.cache = { list: Object.values(it), srcs, locs, bad };
 }
 const invHas = () => Object.keys(INV.files).length > 0;
-// 位置的顯示名稱：房屋再分「已擺設」（Placed Items／Appearance）和「倉庫」（Storeroom）
+// 位置的顯示名稱（房屋分「已擺設」hplaced 與「倉庫」hstore 兩類）
 function invLocLbl(l, lc) {
   lc = lc || invLoc(l);
-  if (lc === 'housing') return /Storeroom/i.test(l) ? '房屋倉庫' : '房屋已擺設';
   return (INV_LOC.find(x => x[0] === lc) || [, '其他'])[1];
 }
-// 某樣道具在「我的庫存」裡（照庫存分頁勾選的角色與位置）：{ qty 總數, hq 其中 HQ, dist [[位置, 來源, 數量]] }；沒匯入或沒有回傳 null
+// 房屋來源名稱縮短成「拉諾西亞 9-45」（完整名稱放在滑過的提示裡）
+const invSrcShort = src => src.replace(/^(.+?) - Ward (\d+) (?:Subdivision )?(Plot|Apartment) (\d+)$/i, (m, a, w, t, n) => `${a} ${w}-${n}${/Apartment/i.test(t) ? ' 公寓' : ''}`);
+// 某樣道具在「我的庫存」裡（照庫存分頁勾選的角色、位置與「不算」設定）：{ qty 總數, hq 其中 HQ, dist [[位置名稱, 來源, 數量, 位置類別]] }；沒匯入或沒有回傳 null
 let invStockMemo = { c: null, m: {} };
 function invStock(id) {
   if (!invHas()) return null;
@@ -4390,22 +4506,66 @@ function invStock(id) {
   if (id in invStockMemo.m) return invStockMemo.m[id];
   let qty = 0, hq = 0; const d = {};
   all.list.forEach(x => { if (x.id !== id) return; qty += x.qty; if (x.hq) hq += x.qty; Object.entries(x.at || {}).forEach(([k, q]) => d[k] = (d[k] || 0) + q); });
-  return invStockMemo.m[id] = qty ? { qty, hq, dist: Object.entries(d).map(([k, q]) => k.split('|').concat(q)).sort((a, b) => b[2] - a[2]) } : null;
+  return invStockMemo.m[id] = qty ? { qty, hq, dist: Object.entries(d).map(([k, q]) => { const [lc, s] = k.split('|'); return [invLocLbl('', lc), s, q, lc]; }).sort((a, b) => b[2] - a[2]) } : null;
 }
+// 「不算」按鈕：道具＋來源＋位置類別
+const exclBtn = (id, s, lc) => `<button class="link" data-iexcl="${esc(id + '|' + s + '|' + lc)}" title="這裡的「${esc(name(id))}」不算進庫存（例如擺著還要用的家具）；可在「我的庫存」分頁恢復">不算</button>`;
 // 購物清單用的「庫存有 N」標籤。root＝清單的成品：夠了標「已經有了」、不夠標「還差 M」；材料列附「算進我有」按鈕
-function stockTag(id, need, root) {
+// 分布：淡字列前三處，點開看完整清單，每一處可以按「不算」
+// ded：購物清單有開「自動扣掉我的庫存」時，這一項成品的 { want, made, have, done, hqOnly }
+// 庫存標籤點開後的位置明細（購物清單各處共用）：類型＋短名（滑過看全名）、位置、數量；照庫存分頁的勾選與「不算」（不算的不列）
+// STKO：哪些道具的位置是展開的（重畫畫面後維持）；STKM：超過 6 處時按過「還有 K 處」的
+const STKO = new Set(), STKM = new Set(); let invTypeMemo = { c: null, t: {} };
+function stkLocs(id, hqOnly) {
+  const all = invAll(); if (invTypeMemo.c !== all) invTypeMemo = { c: all, t: invSrcType() };
+  const T = invTypeMemo.t, d = {};
+  all.list.forEach(x => { if (x.id !== id || (hqOnly && !x.hq)) return; Object.entries(x.at || {}).forEach(([k, q]) => { const o = d[k] || (d[k] = { q: 0, hq: 0 }); o.q += q; if (x.hq) o.hq += q; }); });
+  return Object.entries(d).map(([k, o]) => { const [lc, src] = k.split('|'); return { lc, src, q: o.q, hq: o.hq, t: T[src] }; }).sort((a, b) => b.q - a.q);
+}
+function stkLine(id, hqOnly) {
+  const TN = { char: '角色', ret: '雇員', fc: '公會', house: '房屋' }, own = OWN.d[id] /* 「我有」各分頁共用 */, ls = stkLocs(id, hqOnly), pre = [];
+  if (own) pre.push(`以你手動填的 ${own.qty} 個為準`);
+  if (DOCC[id]) pre.push(`其中 ${DOCC[id]} 個留給裝潢清單${(DOCCN[id] || []).map(n => `「${esc(n)}」`).join('')}`);
+  if (hqOnly) pre.push('這項要 HQ，只列 HQ');
+  const one = x => `<span class="stkp" style="white-space:nowrap"><span title="${esc(x.src)}">${TN[x.t] || '其他'} ${esc(invSrcShort(x.src))}</span> ${esc(invLocLbl('', x.lc))} <b>${x.q}</b>${!hqOnly && x.hq ? (x.hq === x.q ? ' HQ' : `（HQ ${x.hq}）`) : ''} ${exclBtn(id, x.src, x.lc)}</span>`;
+  const more = ls.length > 6 && !STKM.has(String(id));
+  return (pre.length ? pre.join('；') + (ls.length ? `；${own ? '庫存在' : '放在'}：` : '') : ls.length ? '放在：' : '')
+    + ls.slice(0, 6).map(one).join('・') + (ls.length > 6 ? `<span class="stkx" style="${more ? 'display:none' : ''}">・${ls.slice(6).map(one).join('・')}</span>${more ? ` <button class="link" data-stkm="${id}">…還有 ${ls.length - 6} 處</button>` : ''}` : '');
+}
+function stockTag(id, need, root, ded) {
   const s = invStock(id); if (!s) return '';
   const tip = s.dist.map(([l, src, q]) => `${l}（${src}）${q}`).join('、'), hq = s.hq ? `，其中 HQ ${s.hq}` : '';
-  // 淡字：位置（來源）數量；房屋名稱縮短成「拉諾西亞 9-45」，完整名稱在滑過的提示裡
-  const sn = src => src.replace(/^(.+?) - Ward (\d+) (?:Subdivision )?(Plot|Apartment) (\d+)$/i, (m, a, w, t, n) => `${a} ${w}-${n}${/Apartment/i.test(t) ? ' 公寓' : ''}`);
-  const short = s.dist.slice(0, 3).map(([l, src, q]) => `${l}（${sn(src)}）${q}`).join('・') + (s.dist.length > 3 ? ` 等 ${s.dist.length} 處` : '');
-  const own = ownOf(id), btn = !root && !(own && own.qty === s.qty) ? ` <button class="link" data-owninv="${id}" title="把庫存數量 ${s.qty} 寫進「我有」">算進我有</button>` : '';
-  const tag = root && need != null && s.qty >= need ? `<span class="tag t-npc" title="${esc(tip)}"><b>已經有了</b>（庫存有 ${s.qty}${hq}）</span>`
+  const short = s.dist.slice(0, 3).map(([l, src, q]) => `${l}（${invSrcShort(src)}）${q}`).join('・') + (s.dist.length > 3 ? ` 等 ${s.dist.length} 處` : '');
+  const own = ownOf(id), btn = !root && !INVOWN && !(own && own.qty === s.qty) ? ` <button class="link" data-owninv="${id}" title="把庫存數量 ${s.qty} 寫進「我有」">算進我有</button>` : '';
+  const tag = root && ded ? (ded.done && !ded.have && ded.it && decoZero(ded.it) ? `<span class="tag t-npc" title="${esc(tip)}"><b>裝潢清單已經不缺了</b></span>`
+      : ded.done ? `<span class="tag t-npc" title="${esc(tip)}"><b>已經有了，不用買</b>（用庫存 ${ded.have}）</span>`
+      : ded.have ? `<span class="tag t-hq" title="${esc(tip)}">庫存扣掉 ${ded.have}，只算差額 ${ded.made}</span>`
+      : ded.dsum ? `<span class="tag t-npc" title="${esc(tip)}">庫存有 ${s.qty}${hq}</span> <span class="dim" style="font-size:12px">（${DOCC[id] ? `其中 ${DOCC[id]} 個留給裝潢清單，` : ''}${ded.dsum >= ded.want ? `這 ${ded.dsum} 個是裝潢清單扣掉庫存後還缺的，這裡不再扣` : `剩下的庫存不夠扣你自己加的數量`}）</span>`
+      : ded.hqOnly && s.hq < s.qty ? `<span class="tag t-hq" title="${esc(tip)}">庫存有 ${s.qty}${hq}，這項要 HQ，NQ 不能扣</span>`
+      : `<span class="tag t-npc" title="${esc(tip)}">庫存有 ${s.qty}${hq}</span> <span class="dim" style="font-size:12px">（已被清單裡其他項目用掉）</span>`)
+    : !root && INVOWN ? `<span class="tag t-npc" title="${esc(tip)}">庫存有 ${s.qty}${hq}</span> <span class="dim" style="font-size:12px">${own ? '（以你填的「我有」為準）' : '（已自動扣掉）'}</span>`
+    : root && need != null && s.qty >= need ? `<span class="tag t-npc" title="${esc(tip)}"><b>已經有了</b>（庫存有 ${s.qty}${hq}）</span>`
     : root && need != null ? `<span class="tag t-hq" title="${esc(tip)}">庫存有 ${s.qty}，實際只差 ${need - s.qty}${hq}</span> <span class="dim" style="font-size:12px">（清單數量沒有自動扣掉，要少買請改數量）</span>`
     : `<span class="tag t-npc" title="${esc(tip)}">庫存有 ${s.qty}${hq}</span>`;
-  return ` ${tag}${btn}<div class="dim" style="font-size:12px" title="${esc(tip)}">${esc(short)}</div>`;
+  // 點標籤展開／收起位置（手機和電腦都用點的）
+  const op = STKO.has(String(id));
+  return ` <span class="stkt" data-stkt="${id}" role="button" tabindex="0" style="cursor:pointer" title="點一下看放在哪裡">${tag}<span class="stkc dim" style="font-size:12px;white-space:nowrap"> ${op ? '▾' : '▸'}位置</span></span>${btn}<div class="stkl dim" data-stkl="${id}" style="font-size:12px;margin-top:2px;${op ? '' : 'display:none'}">${stkLine(id, !!(ded && ded.hqOnly))}</div>`;
 }
+// 每個來源是哪一種地點：角色／雇員（沿用清背包的 bagKinds）、公會（Free Company 位置）、房屋（Housing 位置）
+function invSrcType() {
+  const use = invSrcFile(), kind = bagKinds(), t = {};
+  Object.entries(INV.files).forEach(([fn, f]) => f.rows.forEach(([s, l]) => {
+    if (use[s] !== fn || t[s]) return;
+    if (/^Housing /i.test(l)) t[s] = 'house'; else if (/^Free Company/i.test(l)) t[s] = 'fc';
+  }));
+  Object.keys(kind).forEach(s => { if (!t[s]) t[s] = kind[s] === 'char' ? 'char' : 'ret'; });
+  return t;
+}
+// 持有位置整理已移到「🏠 裝潢清單」分頁（位置整理／取貨清單）
 const stockDone = (id, need) => { const s = invStock(id); return !!(s && need != null && s.qty >= need); };
+// 購物清單的成品列：r 是 batchPlan 的 roots 項目
+const rootStkTag = (F, r) => r && typeof invStock === 'function' ? stockTag(r.it.id, r.want, true, F.ded ? r : null) : '';
+const rootStkHas = (F, r) => !!r && typeof invStock === 'function' && (F.ded ? r.done : stockDone(r.it.id, r.want));
 // 每樣道具總共有幾個（NQ＋HQ），給其他分頁的「從我的庫存帶入」用
 function invMap() { const m = {}; invAll().list.forEach(x => m[x.id] = (m[x.id] || 0) + x.qty); return m; }
 
@@ -4468,6 +4628,7 @@ function invRenderCfg() {
   box.innerHTML = `
     <div class="dim" style="margin-top:4px">同一個角色、雇員、公會或房屋出現在好幾個檔案時，只用<b>最新那個檔</b>裡它的資料（舊檔裡它的東西不再算）；不同角色身上有相同的道具，會各自算、再加總。</div>
     <div class="row" style="gap:8px;margin-top:4px"><span class="dim">已匯入：</span>${Object.entries(INV.files).map(([n, f]) => `<span class="tag dim">${esc(n)}・${f.rows.length} 筆・${f.imp ? '檔案時間 ' + ago(f.at).replace('更新', '').trim() : ago(f.at).replace('更新', '匯入')}${fst(n)} <button class="link" data-invdel="${esc(n)}" title="移除這個檔案">✕</button></span>`).join(' ')}<button class="link" data-invclear="1">全部清除</button></div>
+    ${(INV.excl || []).length ? `<div class="row" style="gap:8px;margin-top:8px"><span class="dim">已設成不算的：</span>${INV.excl.map(k => { const [id, s, lc] = k.split('|'); return `<span class="tag dim">${esc(name(+id))}（${esc(invSrcShort(s))} ${esc(invLocLbl('', lc))}）<button class="link" data-iuncl="${esc(k)}" title="恢復算進庫存">✕</button></span>`; }).join(' ')}</div>` : ''}
     <div class="row" style="gap:12px;margin-top:8px"><span class="dim">要算進來的角色／雇員：</span>${Object.keys(all.srcs).sort().map(s => `<label class="chk"><input type="checkbox" data-isrc="${esc(s)}" ${INV.offSrc.includes(s) ? '' : 'checked'}>${esc(s)} <span class="dim">${esc(fileOf(s))}</span></label>`).join('')}</div>
     <div class="row" style="gap:12px;margin-top:6px"><span class="dim">要算進來的位置：</span>${INV_LOC.filter(([k]) => all.locs[k]).map(([k, t]) => `<label class="chk"><input type="checkbox" data-iloc="${k}" ${INV.offLoc.includes(k) ? '' : 'checked'}>${t} <span class="dim">${all.locs[k]}</span></label>`).join('')}</div>
     <div class="row" style="margin-top:10px">
@@ -4485,7 +4646,8 @@ function invRenderTable() {
   const seg = `<div class="row" style="margin-bottom:12px"><span class="seg">${[['bag', '🧹 清背包'], ['sell', '💰 直接賣值多少'], ['craft', '🔨 拿去做什麼'], ['plan', '📋 最佳行動方案']].map(([k, t]) => `<button data-iview="${k}" class="${INV.view === k ? 'on' : ''}">${t}</button>`).join('')}</span></div>`;
   if (INV.view === 'bag') { out.innerHTML = seg + (INV.cl ? '<div class="card dim">查詢背包道具的行情中…</div>' : bagHtml()); return; }
   if (INV.view !== 'sell') { out.innerHTML = seg + (INV.cl ? '<div class="card dim">查詢配方的成品與材料行情中…</div>' : invCraftHtml()); return; }
-  const all = invAll();
+  const all = invAll(), hqn = {}; all.list.forEach(x => { const e = hqn[x.id] || (hqn[x.id] = [0, 0]); e[x.hq ? 1 : 0] += x.qty; });
+  const qBoth = r => { const e = hqn[r.id]; return e && e[0] && e[1] ? `<div class="dim">這樣道具共 HQ ${e[1].toLocaleString()}・NQ ${e[0].toLocaleString()}</div>` : ''; };
   const rows =all.list.map(x => Object.assign({}, x, { v: invVal(x) })), trade = rows.filter(r => r.v.trade), untr = rows.filter(r => !r.v.trade);
   const sum = f => trade.filter(f).reduce((s, r) => s + (r.v.total || 0), 0);
   const tot = sum(r => !r.v.none && !r.v.stale && r.v.vel), fast = sum(r => !r.v.none && !r.v.stale && r.v.days <= 7), slow = trade.filter(r => !r.v.none && (r.v.stale || !r.v.vel));
@@ -4503,8 +4665,8 @@ function invRenderTable() {
     <div class="card"><div class="tscroll"><table class="mt"><thead><tr><th>#</th><th>道具</th><th class="n">數量</th><th class="n">扣稅後單價</th><th class="n">近期成交／最低上架</th><th class="n">建議上架價</th><th class="n">扣稅後總值</th><th class="n">日均成交</th><th class="n">約幾天賣完</th></tr></thead><tbody>
     ${list.map((r, i) => { const v = r.v, [tg, tc] = invTag(v), by = Object.entries(r.by);
       return `<tr><td class="dim">${i + 1}</td>
-        <td><span class="nm">${ic(r.id)}${esc(name(r.id))}</span>${cpBtn(r.id)} ${r.hq ? '<span class="tag t-hq">HQ</span> ' : ''}<span class="tag ${tc}">${tg}</span>${v.fb ? ' <span class="dim" title="HQ 沒有成交資料，暫用 NQ 行情">（用 NQ 行情估）</span>' : ''}</td>
-        <td class="n">${r.qty.toLocaleString()}${by.length > 1 ? `<div class="dim">${by.map(([s, c]) => `${esc(s)} ${c}`).join('・')}</div>` : `<div class="dim">${esc(by[0][0])}</div>`}</td>
+        <td><span class="nm">${ic(r.id)}${esc(name(r.id))}</span>${cpBtn(r.id)} ${r.hq ? '<span class="tag t-hq">HQ</span> ' : canHq(r.id) ? '<span class="tag">NQ</span> ' : ''}<span class="tag ${tc}">${tg}</span>${v.fb ? ' <span class="dim" title="HQ 沒有成交資料，暫用 NQ 行情">（用 NQ 行情估）</span>' : ''}</td>
+        <td class="n">${r.qty.toLocaleString()}${by.length > 1 ? `<div class="dim">${by.map(([s, c]) => `${esc(s)} ${c}`).join('・')}</div>` : `<div class="dim">${esc(by[0][0])}</div>`}${qBoth(r)}</td>
         <td class="n">${v.none ? '—' : fmt(v.net)}</td>
         <td class="n">${v.none ? '—' : `${fmt(v.avg)} <span class="dim">／</span> ${fmt(v.low)}`}</td>
         <td class="n">${v.none ? '—' : fmt(v.list)}</td>
@@ -4515,7 +4677,7 @@ function invRenderTable() {
     ${n > INV.shown ? `<div style="margin-top:10px;text-align:center"><button data-invmore="1">顯示更多（還有 ${n - INV.shown} 項）</button></div>` : ''}
     <div class="note">扣稅後單價＝「近期平均成交價」與「目前最低上架價」取較低者，再扣本週賣出稅 ${Math.round(S.sellRate * 100)}%（稅率在右上角「％ 本週稅率」設定）。建議上架價＝最低上架價 −1。
       約幾天賣完＝你的數量 ÷ 整個市場的日均成交量；實際上還要跟其他賣家搶，通常會更久。「幾乎沒人買」＝14 天內沒有成交紀錄或日均成交是 0，總值只是參考。</div></div>
-    ${untr.length ? `<details class="card"><summary>不能交易的道具（${untr.length} 種）</summary><div class="dim" style="margin-top:8px;line-height:2">${untr.sort((a, b) => b.qty - a.qty).map(r => `${ic(r.id)}${esc(name(r.id))}${r.hq ? ' HQ' : ''} ×${r.qty}`).join('　')}</div></details>` : ''}
+    ${untr.length ? `<details class="card"><summary>不能交易的道具（${untr.length} 種）</summary><div class="dim" style="margin-top:8px;line-height:2">${untr.sort((a, b) => b.qty - a.qty).map(r => `${ic(r.id)}${esc(name(r.id))}${r.hq ? ' HQ' : canHq(r.id) ? ' NQ' : ''} ×${r.qty}`).join('　')}</div></details>` : ''}
     ${badN ? `<details class="card"><summary>名稱對不上的道具（${badN} 種）</summary><div class="dim" style="margin-top:8px;line-height:2">${Object.entries(all.bad).map(([nm, c]) => `${esc(nm)} ×${c}`).join('　')}</div><div class="note">通常是不能交易的道具或新版本道具；遊戲改版後跑一次資料更新就會對上。</div></details>` : ''}`;
 }
 // ----- 拿去做什麼／最佳行動方案 -----
@@ -4866,6 +5028,14 @@ $('#tab-inv').addEventListener('click', async e => {
   else if (t.dataset.invclear) { if (confirm('要清除所有匯入的庫存資料嗎？')) { INV.files = {}; saveINV(); invRender(); $('#invStatus').textContent = ''; } }
   else if (t.dataset.invmore) { INV.shown += 100; invRenderTable(); }
 });
+// 「不算」／恢復：購物清單、庫存分頁都可以按
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-iexcl],[data-iuncl]'); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  if (b.dataset.iexcl) { if (!INV.excl.includes(b.dataset.iexcl)) INV.excl.push(b.dataset.iexcl); } else INV.excl = INV.excl.filter(k => k !== b.dataset.iuncl);
+  saveINV(); toast(b.dataset.iexcl ? '這一處不算進庫存了（可在「我的庫存」分頁恢復）' : '已恢復算進庫存');
+  if (curTab === 'inv') invRender(); else refreshAll();
+}, true);
 document.querySelector('.tabs [data-tab="inv"]').addEventListener('click', () => { if (invHas() && (!INV.at || INV.scope !== $('#scope').value)) invLoad(); else { invRender(); if (INV.at && INV.view === 'bag') invLoadBag(); else if (INV.at && INV.view !== 'sell') invLoadCraft(); } });
 </script>
 <script>
@@ -4900,6 +5070,264 @@ document.querySelector('.tabs [data-tab="inv"]').addEventListener('click', () =>
   $('#syncTxtGo').addEventListener('click', () => load($('#syncTxt').value.trim()));
 })();
 </script>
+<script>
+// ================= 🏠 裝潢清單：一間房子要的家具，哪些已經有、在哪裡、還缺多少（缺的比較買或做，可以送到購物清單） =================
+const DECO = Object.assign({ lists: {}, cur: null }, LS.get('ffcc:deco', {}), { M: {}, at: null, scope: null, loading: false, err: null, paste: null, send: null });
+if (!Object.keys(DECO.lists).length) DECO.lists = { ['d' + Date.now()]: { name: '我的房子', items: [], house: '', other: false, took: {} } };
+if (!DECO.lists[DECO.cur]) DECO.cur = Object.keys(DECO.lists)[0];
+DECO.P = shareOwn({ bought: {}, gone: {}, npc: {} }); // 計價用（不記購買紀錄）
+const DL = () => DECO.lists[DECO.cur];
+DECO_OK = true;
+const saveDeco = () => LS.set('ffcc:deco', { lists: DECO.lists, cur: DECO.cur });
+function decoListSel() {
+  $('#dList').innerHTML = Object.entries(DECO.lists).map(([k, l]) => `<option value="${k}" ${k === DECO.cur ? 'selected' : ''}>${esc(l.name)}（${l.items.length}）</option>`).join('');
+  $('#dName').value = DL().name;
+}
+// 套用裝潢清單的行情跑共用的計價函式
+function withD(fn) {
+  const k = { M: S.M, P: S.P, o: S.overrides };
+  S.M = DECO.M; S.P = DECO.P; S.overrides = {};
+  try { return fn(); } finally { S.M = k.M; S.P = k.P; S.overrides = k.o; }
+}
+// 庫存裡的房屋（給「這張清單是哪間房子」選）
+const decoHouses = () => typeof invHas === 'function' && invHas() ? Object.entries(invSrcType()).filter(([, t]) => t === 'house').map(([s]) => s).sort() : [];
+// 每項家具：庫存分布（照庫存分頁勾選與「不算」）、這間房子已擺好的、別的房子已擺設的要不要算
+function decoRow(l, it) {
+  const s = typeof invStock === 'function' ? invStock(it.id) : null, locs = [];
+  let here = 0, have = 0;
+  (s ? s.dist : []).forEach(([lbl, src, q, lc]) => {
+    const placed = lc === 'hplaced', mine = placed && l.house && src === l.house;
+    if (placed && l.house && !mine && !l.other) { locs.push({ lbl, src, q, lc, off: true }); return; } // 別的房子擺著的：預設不算
+    if (mine) here += q; have += q; locs.push({ lbl, src, q, lc, mine });
+  });
+  locs.sort((a, b) => (b.mine ? 1 : 0) - (a.mine ? 1 : 0) || (a.off ? 1 : 0) - (b.off ? 1 : 0) || b.q - a.q);
+  const short = Math.max(0, it.n - have);
+  return { it, id: it.id, need: it.n, have, here, short, locs, st: have >= it.n ? 'ok' : have > 0 ? 'part' : 'none', placedAll: !!l.house && here >= it.n };
+}
+// 要從哪裡拿：先扣這間房子已擺好的，再從這間房子的倉庫、其他地方（數量多的先）拿
+function decoTake(r) {
+  let rem = Math.max(0, r.need - r.here); const out = [];
+  r.locs.filter(x => !x.mine && !x.off).sort((a, b) => (b.src === DL().house ? 1 : 0) - (a.src === DL().house ? 1 : 0) || b.q - a.q).forEach(x => {
+    const t = Math.min(rem, x.q); rem -= t; out.push(Object.assign({}, x, { take: t }));
+  });
+  return out;
+}
+// 還缺的：比較市場、NPC、自己做（整批成本），取最便宜
+function decoCost(id, n) {
+  return withD(() => {
+    const ctx = ctxOf(), tax = ctx.tax, o = [];
+    const mc = marketable(id) ? marketCost(id, n, 'any', tax) : null; if (mc && mc.cost < Infinity) o.push(['buy', mc.cost]);
+    if (npcPrice(id) && DATA.vend[id]) o.push(['npc', npcPrice(id) * n]);
+    let j = null;
+    if (RECIPES[id]) { const r = solveOwned(id, n, ctx, new Set(), true, {}); if (r.o.craft && r.o.craft.batch < Infinity) { o.push(['craft', r.o.craft.batch]); j = r.o.craft.recipe.j; } }
+    o.sort((a, b) => a[1] - b[1]);
+    return { best: o[0] ? o[0][0] : null, cost: o[0] ? o[0][1] : null, opts: o, j };
+  });
+}
+const decoNeedIds = () => { const ids = new Set(); DL().items.forEach(it => collect(it.id, ids, new Set())); return [...ids]; };
+let dSeq = 0;
+async function decoFetch(force) {
+  const my = ++dSeq, scope = $('#scope').value;
+  if (DECO.scope !== scope) { DECO.M = {}; DECO.scope = scope; }
+  const need = decoNeedIds().filter(id => marketable(id) && (force || !(id in DECO.M)));
+  if (!need.length) { renderDeco(); return; }
+  const st = $('#dStatus'); st.className = 'status'; DECO.loading = true; DECO.err = null; $('#dGo').disabled = true; renderDeco();
+  try {
+    st.textContent = `查詢 ${need.length} 個物品的市場價格中…`;
+    const r = await fetchMarket(need, scope, force, { soft: true });
+    if (my !== dSeq) return;
+    Object.assign(DECO.M, r.d); MCC = new WeakMap();
+    if (r.err) throw r.err;
+    DECO.at = new Date(r.t); st.textContent = `價格查詢時間 ${DECO.at.toLocaleTimeString('zh-TW')}`;
+  } catch (e) { if (my !== dSeq) return; DECO.err = e; failMsg(st, '查詢失敗：', e, () => decoFetch(false)); }
+  finally { if (my === dSeq) { DECO.loading = false; $('#dGo').disabled = false; } }
+  renderDeco();
+}
+const TYPEN = { char: '角色', ret: '雇員', fc: '公會', house: '房屋' }, TYPEC = { char: 't-npc', ret: 't-buy', fc: 't-hq', house: 't-craft' };
+const decoSrcTag = (s, T) => `<span class="tag ${TYPEC[T[s]] || ''}">${TYPEN[T[s]] || '其他'}</span> <span title="${esc(s)}">${esc(invSrcShort(s))}</span>`;
+function renderDeco() {
+  const out = $('#dOut'), l = DL(); if (!out) return;
+  decoListSel();
+  const hasInv = typeof invHas === 'function' && invHas(), T = hasInv ? invSrcType() : {}, houses = decoHouses();
+  if (l.house && !houses.includes(l.house)) houses.unshift(l.house);
+  let h = `<div class="card"><div class="row" style="gap:12px">
+      <label>這張清單是哪間房子<select id="dHouse"><option value="">（不指定）</option>${houses.map(s => `<option value="${esc(s)}" ${l.house === s ? 'selected' : ''}>${esc(invSrcShort(s))}</option>`).join('')}</select></label>
+      ${l.house ? `<label class="chk"><input type="checkbox" id="dOther" ${l.other ? 'checked' : ''}>別的房子已擺設的也算</label>` : ''}
+    </div>
+    <div class="hint" style="margin-top:6px">${hasInv ? '庫存照「我的庫存」分頁勾選的角色、位置與「不算」設定計算。選了房子以後，那間房子已經擺好的家具會排在最前面；別的房子擺著的預設不算（通常還要留在那邊用）。' : '<span class="neg">還沒匯入庫存</span>，下面全部當成「完全沒有」。到 <button class="link" data-gotab="inv">🎒 我的庫存</button> 匯入 Allagan Tools 的 CSV 後，就會顯示哪些已經有、放在哪裡。'}</div>
+    ${hasInv && (INV.excl || []).length ? `<div class="row" style="gap:8px;margin-top:8px"><span class="dim">已設成不算的：</span>${INV.excl.map(k => { const [id, s, lc] = k.split('|'); return `<span class="tag dim">${esc(name(+id))}（${esc(invSrcShort(s))} ${esc(invLocLbl('', lc))}）<button class="link" data-iuncl="${esc(k)}" title="恢復算進庫存">✕</button></span>`; }).join(' ')}</div>` : ''}</div>`;
+  if (!l.items.length) { out.innerHTML = h + '<div class="card empty"><h2>清單是空的</h2><p class="dim">在上面搜尋家具加入，或按「📋 貼上家具清單」一次貼很多樣。</p></div>'; return; }
+  const rows = l.items.map(it => decoRow(l, it));
+  const order = { ok: 1, part: 2, none: 3 };
+  rows.sort((a, b) => (b.placedAll ? 1 : 0) - (a.placedAll ? 1 : 0) || order[a.st] - order[b.st]);
+  const nOk = rows.filter(r => r.st === 'ok').length, nPart = rows.filter(r => r.st === 'part').length, nNone = rows.length - nOk - nPart;
+  const stTag = r => r.placedAll ? `<span class="tag t-npc"><b>已經擺好</b></span>` : r.st === 'ok' ? `<span class="tag t-npc"><b>已經有了</b></span>${r.here ? ` <span class="dim">已擺好 ${r.here}</span>` : ''}`
+    : r.st === 'part' ? `<span class="tag t-hq">有 ${r.have}，還差 ${r.short}</span>` : '<span class="tag t-na">完全沒有</span>';
+  const locH = r => r.locs.length ? r.locs.map(x => `<div class="${x.off ? 'dim' : ''}" style="font-size:13px">${decoSrcTag(x.src, T)}・${esc(x.lbl)} <b>${x.q}</b>${x.mine ? ' <span class="tag t-npc">已經擺好</span>' : ''}${x.off ? ' <span class="dim">（別的房子擺著，不算）</span>' : ''} ${x.off ? '' : exclBtn(r.id, x.src, x.lc)}</div>`).join('') : '<span class="dim">—</span>';
+  h += `<div class="card"><h2>${esc(l.name)}　<span class="dim">${rows.length} 樣家具・已經有 ${nOk}・有一部分 ${nPart}・完全沒有 ${nNone}</span></h2>
+    ${rows.map(r => `<div class="drow ${r.st === 'ok' ? 'dok' : ''}" data-did="${r.id}">
+      <div class="row" style="gap:8px;align-items:center"><span class="nm">${ic(r.id)}${name(r.id)}</span>${cpBtn(r.id)}
+        <span class="dim">要</span><input class="ein" type="number" min="1" value="${r.need}" data-dq="${r.id}" aria-label="數量" style="width:64px">
+        <span style="white-space:nowrap"><span class="dim">有</span> <b>${r.have}</b></span> ${stTag(r)} <button class="link" data-ddel="${r.id}" style="margin-left:auto">移除</button></div>
+      <div class="dloc">${locH(r)}</div></div>`).join('')}</div>`;
+  // 位置整理（取貨清單）：依地點分組，每處標出要從這裡拿幾個
+  const grp = {};
+  rows.forEach(r => decoTake(r).forEach(x => { (grp[x.src] || (grp[x.src] = [])).push(Object.assign({ id: r.id, need: r.need }, x)); }));
+  const ord = { char: 0, ret: 1, fc: 2, house: 3 }, srcs = Object.keys(grp).sort((a, b) => (ord[T[a]] ?? 9) - (ord[T[b]] ?? 9) || a.localeCompare(b, 'zh-Hant'));
+  const took = l.took || (l.took = {});
+  if (srcs.length) h += `<div class="card"><h2>位置整理（取貨清單）</h2><div class="hint">清單用得到的家具在哪裡、要從那裡拿幾個（這間房子已經擺好的不用拿）。拿了就勾「已拿」。</div>
+    ${srcs.map(s => `<div style="margin:10px 0">${decoSrcTag(s, T)}${grp[s].sort((a, b) => a.lbl.localeCompare(b.lbl, 'zh-Hant') || name(a.id).localeCompare(name(b.id), 'zh-Hant')).map(x => { const k = `${x.id}|${s}|${x.lc}`;
+      return `<div class="${took[k] ? 'dim' : ''}" style="margin:4px 0 4px 14px"><label class="chk" style="display:inline-flex"><input type="checkbox" data-dtook="${esc(k)}" ${took[k] ? 'checked' : ''} ${x.take ? '' : 'disabled'}>已拿</label>
+        <span class="dim">${x.lc === 'market' ? '<span class="tag t-hq">上架中</span>' : esc(x.lbl)}：</span>${ic(x.id)}${name(x.id)} <span style="white-space:nowrap"><span class="dim">有</span> <b>${x.q}</b></span> <span class="dim" style="white-space:nowrap">清單要 ${x.need}・</span>${x.take ? `<b style="white-space:nowrap">從這裡拿 ${x.take}</b>` : '<span class="dim">不用從這裡拿</span>'} ${exclBtn(x.id, s, x.lc)}</div>`; }).join('')}</div>`).join('')}</div>`;
+  // 還缺的
+  const miss = rows.filter(r => r.short > 0);
+  if (miss.length) {
+    const noM = decoNeedIds().filter(id => marketable(id) && !(id in DECO.M)).length;
+    const cs = miss.map(r => Object.assign({ r }, decoCost(r.id, r.short))), ok = cs.filter(c => c.best), na = cs.filter(c => !c.best);
+    const lbl = c => c.best === 'buy' ? '<span class="tag t-buy">市場買</span>' : c.best === 'npc' ? `<span class="tag t-npc">NPC 商店 ${fmt(npcPrice(c.r.id))}G</span>` : `<span class="tag t-craft">自己做・${esc(c.j || '')}</span>`;
+    const alt = c => c.opts.slice(1).map(([k, v]) => `${k === 'buy' ? '市場' : k === 'npc' ? 'NPC' : '自己做'} ${fmt(v)}`).join('・');
+    h += `<div class="card"><div class="row" style="justify-content:space-between"><h2>還缺的家具（${miss.length}）</h2>${ok.length ? `<button class="primary" data-dsend="1">把還缺的送到購物清單</button>` : ''}</div>
+      <div class="hint">各取最便宜的方式：市場（含 5% 稅）、NPC 商店、自己做（整批材料錢，材料用市場或 NPC 價）。${DECO.loading ? '價格查詢中…' : noM ? `<span class="neg">${noM} 項還沒有行情</span> <button class="link" data-dfetch="1">查價</button>` : ''}</div>
+      ${ok.length ? `<div class="tscroll"><table class="lt"><thead><tr><th>家具</th><th class="n">還差</th><th>最便宜</th><th class="n">花費</th><th>其他方式的花費</th></tr></thead><tbody>${ok.map(c => `<tr>
+        <td>${ic(c.r.id)}${name(c.r.id)}${cpBtn(c.r.id)}${srcTag(c.r.id, c.best, c.j, { noMain: true, block: true })}</td><td class="n">${c.r.short}</td><td>${lbl(c)}</td><td class="n"><b>${fmt(c.cost)}</b></td><td class="dim">${alt(c) || '—'}</td></tr>`).join('')}</tbody></table></div>
+        <p style="margin:8px 0 0">還缺的總花費（各取最便宜）：<b>${fmt(ok.reduce((s, c) => s + c.cost, 0))}</b>${na.length ? `<span class="dim">・不含下面 ${na.length} 樣買不到的</span>` : ''}</p>` : ''}
+      ${na.length ? `<div class="world"><h3>買不到、要另外取得<span>市場沒有上架或不能交易、NPC 也沒賣、做不出來</span></h3><div class="tscroll"><table class="lt"><tbody>${na.map(c => `<tr><td>${ic(c.r.id)}${name(c.r.id)}${cpBtn(c.r.id)}</td><td class="n">還差 ${c.r.short}</td><td>${naHow(c.r.id)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
+      ${DECO.send ? decoSendHtml(miss) : ''}</div>`;
+  } else h += '<div class="card"><p class="pos" style="margin:0"><b>清單上的家具都有了。</b></p></div>';
+  out.innerHTML = h;
+  if (miss.length && !DECO.loading && !DECO.err && decoNeedIds().some(id => marketable(id) && !(id in DECO.M))) setTimeout(() => decoFetch(false), 0);
+}
+// 送到購物清單：預覽（目標清單、合併情形），確定後寫入；格式同「貼上素材清單」（數量以個計、自動比較買或做）
+// 這張裝潢清單要送的每一樣：還缺的，加上之前送過（購物清單有記這張來源）要更新的
+// st：add 新加入／merge 合併到清單原本的數量／upd 之前送過、覆蓋成新的差額／skip 清單裡是「自己做 N 次」的成品
+function decoSendRows(L2) {
+  const dk = DECO.cur;
+  return DL().items.map(it => decoRow(DL(), it)).map(r => {
+    const ex = L2 && L2.items.find(x => x.id === r.id), had = !!(ex && ex.deco && ex.deco[dk]);
+    if (r.short <= 0 && !had) return null;
+    const st = !ex ? 'add' : RECIPES[r.id] && !ex.buy ? 'skip' : had ? 'upd' : 'merge', base = ex ? Math.max(0, ex.crafts - (had ? ex.deco[dk].last || 0 : 0)) : 0;
+    return { r, ex, st, base };
+  }).filter(Boolean);
+}
+// 把送出寫進購物清單項目（送出和預覽共用）：記來源、不記固定數字，之後用 decoApply 依裝潢清單現在的規則重算（同一張再送是覆蓋，不疊加）
+function decoSendApply(items, rows) {
+  const dk = DECO.cur, nm = DL().name; let n = 0, skip = 0;
+  rows.forEach(x => {
+    if (x.st === 'skip') { skip++; return; }
+    let it = items.find(y => y.id === x.r.id);
+    if (!it) { it = { id: x.r.id, crafts: 0, buy: true }; if (canHq(x.r.id)) it.q = 'nq'; items.push(it); } // 家具用 NQ 就好，比照貼上匯入
+    (it.deco || (it.deco = {}))[dk] = { w: x.r.need, nm, last: x.r.short };
+    it.dsum = Object.values(it.deco).reduce((s, e) => s + (e.last || 0), 0);
+    it.crafts = x.base + x.r.short; delete it.decoNote; delete it.net;
+    n++;
+  });
+  decoApply(items); // 同一樣東西有別張裝潢清單也占用庫存時，在這裡算出實際的數量
+  return { n, skip };
+}
+function decoSendHtml(miss) {
+  const S2 = DECO.send, to = S2.to || 'new', L2 = to === 'new' ? null : B.lists[to], dk = DECO.cur;
+  const rows = decoSendRows(L2), sim = JSON.parse(JSON.stringify(L2 ? L2.items : []));
+  decoSendApply(sim, rows); // 預覽：用跟購物清單同一套算法算出送出後的數量
+  const after = id => sim.find(y => y.id === id) || {}, part = id => { const y = after(id); return y.deco && y.deco[dk] ? y.deco[dk].last || 0 : 0; };
+  const other = Object.entries(B.lists).filter(([k, x]) => k !== to && x.items.some(y => y.deco && y.deco[dk])).map(([, x]) => `「${esc(x.name)}」`);
+  return `<div class="world" id="dSend"><h3>送到購物清單<span>數量以「個」計，購物清單會自動比較直接買或自己做</span></h3>
+    <div class="row" style="gap:8px"><label>送到<select id="dSendTo"><option value="new" ${to === 'new' ? 'selected' : ''}>新清單</option>${Object.entries(B.lists).map(([k, x]) => `<option value="${k}" ${to === k ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
+      ${to === 'new' ? `<input id="dSendName" value="${esc(S2.name || '裝潢：' + DL().name)}" style="width:180px" aria-label="新清單名稱">` : ''}</div>
+    ${other.length ? `<p class="neg" style="margin:6px 0 0;font-size:13px">這張裝潢清單已經送到${other.join('')}了，${other.length > 1 ? '每一張都會算' : '兩邊都會算'}</p>` : ''}
+    <div class="tscroll"><table class="lt"><tbody>${rows.map(x => `<tr><td>${ic(x.r.id)}${name(x.r.id)}</td><td class="n">${x.st === 'skip' ? x.r.short : part(x.r.id)} 個</td><td>${x.st === 'add' ? '<span class="pos">新加入</span>' : x.st === 'merge' ? `<span class="tag t-buy">合併</span> <span class="dim">清單已有 ${x.ex.crafts} 個 → 共 ${after(x.r.id).crafts} 個</span>`
+      : x.st === 'upd' ? `<span class="tag t-npc">更新</span> <span class="dim">這張裝潢清單之前送過，會更新成 ${part(x.r.id)} 個${after(x.r.id).crafts > part(x.r.id) ? `（加上清單裡其他的 ${after(x.r.id).crafts - part(x.r.id)} 個，共 ${after(x.r.id).crafts} 個）` : ''}，不會疊加</span>` : `<span class="dim">清單裡已是「自己做 ${x.ex.crafts} 次」，略過</span>`}</td></tr>`).join('')}</tbody></table></div>
+    <div class="row" style="margin-top:8px"><button class="primary" data-dsendgo="1">確定送出</button><button class="link" data-dsend="0">取消</button></div></div>`;
+}
+function decoSend() {
+  const to = DECO.send.to || 'new';
+  let k = to;
+  if (to === 'new') { k = 'l' + Date.now(); B.lists[k] = { name: (($('#dSendName') || {}).value || '').trim() || '裝潢：' + DL().name, items: [], done: {} }; }
+  const L2 = B.lists[k], { n, skip } = decoSendApply(L2.items, decoSendRows(L2));
+  B.cur = k; saveLists(); loadBP(); renderListSel(); B.itemView = {}; DECO.send = null;
+  toast(`已送 ${n} 樣到購物清單「${L2.name}」${skip ? `（${skip} 樣清單裡是自己做的成品，略過）` : ''}`);
+  document.querySelector('.tabs [data-tab="batch"]').click();
+}
+// 貼上家具清單：沿用 parsePaste（寬鬆解析、找不到時給相近名稱）
+function decoPasteHtml() {
+  const P = DECO.paste || {}, rows = P.rows || [];
+  return `<div class="hint">每行一樣，例如「卡邦庫爾檯燈 ×2」「2x 皮革沙發」。同一樣東西會合併數量。</div>
+    <textarea id="dpTxt" rows="6" placeholder="卡邦庫爾檯燈 ×2&#10;皮革沙發 ×1">${esc(P.txt || '')}</textarea>
+    <div class="row" style="margin-top:8px"><button id="dpPrev">預覽</button><button class="primary" id="dpGo">加入清單</button><button class="link" id="dpClose">收起</button></div>
+    ${rows.length ? `<div class="tscroll" style="margin-top:8px"><table class="lt"><tbody>${rows.map((r, i) => { const ex = r.id && DL().items.find(x => x.id === r.id);
+      return `<tr><td>${r.id ? `${ic(r.id)}${name(r.id)}${name(r.id) !== r.nm ? ` <span class="dim">（原文：${esc(r.nm)}）</span>` : ''}` : `<b>${esc(r.nm)}</b>`}</td><td class="n">${r.qty}</td>
+        <td>${!r.id ? `<span class="err">找不到</span>${r.sugg.length ? ' <span class="dim">是不是：</span>' + r.sugg.map(id => `<button class="mini2" data-dppick="${i}:${id}">${ic(id)}${name(id)}</button>`).join('') : ''}` : ex ? `<span class="tag t-buy">合併</span> <span class="dim">清單已有 ${ex.n} 個 → 共 ${ex.n + r.qty} 個</span>` : '<span class="pos">可加入</span>'}</td></tr>`; }).join('')}</tbody></table></div>` : ''}`;
+}
+function decoAdd(id, n) { const ex = DL().items.find(x => x.id === id); if (ex) ex.n += n; else DL().items.push({ id, n }); saveDeco(); }
+// 事件
+let dPick = null, dSugg = [], dIdx = -1;
+$('#dSearch').addEventListener('input', e => {
+  const q = e.target.value.trim(), box = $('#dSugg'); dPick = null; $('#dAdd').disabled = true;
+  if (!q) { box.style.display = 'none'; return; }
+  dSugg = searchables.filter(id => name(id).includes(q)).sort((a, b) => (name(a).startsWith(q) ? 0 : 1) - (name(b).startsWith(q) ? 0 : 1) || name(a).length - name(b).length).slice(0, 40); dIdx = -1;
+  box.innerHTML = dSugg.length ? dSugg.map((id, i) => `<div data-i="${i}"><span>${ic(id)}${name(id)}</span><small>${srcHint(id)}</small></div>`).join('') : '<div><small>找不到道具</small></div>';
+  box.style.display = 'block';
+});
+$('#dSearch').addEventListener('keydown', e => {
+  const box = $('#dSugg');
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); dIdx = Math.max(0, Math.min(dSugg.length - 1, dIdx + (e.key === 'ArrowDown' ? 1 : -1))); [...box.children].forEach((c, i) => c.classList.toggle('on', i === dIdx)); }
+  else if (e.key === 'Enter' && !e.isComposing) { if (dPick) $('#dAdd').click(); else if (dSugg.length) dChoose(dSugg[Math.max(0, dIdx)]); }
+});
+$('#dSugg').addEventListener('click', e => { const d = e.target.closest('[data-i]'); if (d) dChoose(dSugg[+d.dataset.i]); });
+suggBox($('#dSearch'), $('#dSugg'));
+function dChoose(id) { dPick = id; $('#dSearch').value = name(id); $('#dSugg').style.display = 'none'; $('#dAdd').disabled = false; $('#dQty').focus(); $('#dQty').select(); }
+$('#dAdd').addEventListener('click', () => {
+  if (!dPick) return; decoAdd(dPick, Math.max(1, parseInt($('#dQty').value) || 1));
+  dPick = null; $('#dSearch').value = ''; $('#dQty').value = 1; $('#dAdd').disabled = true; renderDeco(); $('#dSearch').focus();
+});
+$('#dList').addEventListener('change', e => { DECO.cur = e.target.value; DECO.send = null; saveDeco(); renderDeco(); });
+$('#dName').addEventListener('change', e => { DL().name = e.target.value.trim() || DL().name; saveDeco(); renderDeco(); });
+$('#dNew').addEventListener('click', () => { const k = 'd' + Date.now(); DECO.lists[k] = { name: `房子 ${Object.keys(DECO.lists).length + 1}`, items: [], house: '', other: false, took: {} }; DECO.cur = k; saveDeco(); renderDeco(); $('#dName').focus(); $('#dName').select(); });
+$('#dDel').addEventListener('click', e => {
+  if (!sure2(e.target, '確定刪除？再按一次')) return;
+  delete DECO.lists[DECO.cur];
+  if (!Object.keys(DECO.lists).length) DECO.lists['d' + Date.now()] = { name: '我的房子', items: [], house: '', other: false, took: {} };
+  DECO.cur = Object.keys(DECO.lists)[0]; e.target.textContent = '刪除清單'; saveDeco(); renderDeco();
+});
+$('#dGo').addEventListener('click', () => decoFetch(true));
+$('#dPasteBtn').addEventListener('click', () => { const b = $('#dPaste'); b.hidden = !b.hidden; if (!b.hidden) { b.innerHTML = decoPasteHtml(); $('#dpTxt').focus(); } });
+$('#dPaste').addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  const txt = ($('#dpTxt') || {}).value || '';
+  if (t.id === 'dpClose') { $('#dPaste').hidden = true; DECO.paste = null; return; }
+  if (t.id === 'dpPrev') { DECO.paste = { txt, rows: parsePaste(txt) }; $('#dPaste').innerHTML = decoPasteHtml(); return; }
+  if (t.dataset.dppick) { const [i, id] = t.dataset.dppick.split(':').map(Number), r = DECO.paste.rows[i]; r.id = id; r.sugg = []; DECO.paste.txt = $('#dpTxt').value; $('#dPaste').innerHTML = decoPasteHtml(); return; }
+  if (t.id === 'dpGo') {
+    if (!DECO.paste || DECO.paste.txt !== txt) DECO.paste = { txt, rows: parsePaste(txt) };
+    const ok = DECO.paste.rows.filter(r => r.id), bad = DECO.paste.rows.length - ok.length;
+    if (!ok.length) { $('#dPaste').innerHTML = decoPasteHtml(); toast('沒有可以加入的道具'); return; }
+    ok.forEach(r => decoAdd(r.id, r.qty));
+    toast(`已加入 ${ok.length} 樣${bad ? `，${bad} 行找不到（已留在框裡）` : ''}`);
+    if (bad) { DECO.paste = { txt: DECO.paste.rows.filter(r => !r.id).map(r => `${r.nm} ×${r.qty}`).join('\n') }; DECO.paste.rows = parsePaste(DECO.paste.txt); $('#dPaste').innerHTML = decoPasteHtml(); }
+    else { DECO.paste = null; $('#dPaste').hidden = true; }
+    renderDeco();
+  }
+});
+$('#dOut').addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.gotab) { document.querySelector(`.tabs [data-tab="${t.dataset.gotab}"]`).click(); return; }
+  if (t.dataset.ddel) { DL().items = DL().items.filter(x => x.id !== +t.dataset.ddel); saveDeco(); renderDeco(); return; }
+  if (t.dataset.dfetch) { decoFetch(false); return; }
+  if (t.dataset.dsend) { DECO.send = t.dataset.dsend === '1' ? { to: 'new' } : null; renderDeco(); if (DECO.send) $('#dSend').scrollIntoView({ block: 'nearest' }); return; }
+  if (t.dataset.dsendgo) decoSend();
+});
+$('#dOut').addEventListener('change', e => {
+  const t = e.target;
+  if (t.id === 'dHouse') { DL().house = t.value; saveDeco(); renderDeco(); }
+  else if (t.id === 'dOther') { DL().other = t.checked; saveDeco(); renderDeco(); }
+  else if (t.dataset.dq) { const it = DL().items.find(x => x.id === +t.dataset.dq); if (it) { it.n = Math.max(1, parseInt(t.value) || 1); saveDeco(); renderDeco(); } }
+  else if (t.dataset.dtook) { const k = t.dataset.dtook; if (t.checked) DL().took[k] = 1; else delete DL().took[k]; saveDeco(); renderDeco(); }
+  else if (t.id === 'dSendTo') { DECO.send.to = t.value; renderDeco(); }
+  else if (t.id === 'dSendName') DECO.send.name = t.value;
+});
+onRefresh('deco', renderDeco);
+document.querySelector('.tabs [data-tab="deco"]').addEventListener('click', () => renderDeco());
+</script>
+
 <script>
 // ================= 本週稅率 =================
 (() => {
