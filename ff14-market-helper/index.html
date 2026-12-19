@@ -5172,10 +5172,10 @@ function renderDeco() {
       <div class="dloc">${locH(r)}</div></div>`).join('')}</div>`;
   // 位置整理（取貨清單）：依地點分組，每處標出要從這裡拿幾個
   const grp = {};
-  rows.forEach(r => decoTake(r).forEach(x => { (grp[x.src] || (grp[x.src] = [])).push(Object.assign({ id: r.id, need: r.need }, x)); }));
+  rows.forEach(r => decoTake(r).filter(x => x.take > 0).forEach(x => { (grp[x.src] || (grp[x.src] = [])).push(Object.assign({ id: r.id, need: r.need }, x)); }));
   const ord = { char: 0, ret: 1, fc: 2, house: 3 }, srcs = Object.keys(grp).sort((a, b) => (ord[T[a]] ?? 9) - (ord[T[b]] ?? 9) || a.localeCompare(b, 'zh-Hant'));
   const took = l.took || (l.took = {});
-  if (srcs.length) h += `<div class="card"><h2>位置整理（取貨清單）</h2><div class="hint">清單用得到的家具在哪裡、要從那裡拿幾個（這間房子已經擺好的不用拿）。拿了就勾「已拿」。</div>
+  if (srcs.length) h += `<div class="card"><h2>位置整理（取貨清單）</h2><div class="hint">清單用得到的家具在哪裡、要從那裡拿幾個（這間房子已經擺好的不用拿；別處已經拿夠的，其他地方就不列）。拿了就勾「已拿」。</div>
     ${srcs.map(s => `<div style="margin:10px 0">${decoSrcTag(s, T)}${grp[s].sort((a, b) => a.lbl.localeCompare(b.lbl, 'zh-Hant') || name(a.id).localeCompare(name(b.id), 'zh-Hant')).map(x => { const k = `${x.id}|${s}|${x.lc}`;
       return `<div class="${took[k] ? 'dim' : ''}" style="margin:4px 0 4px 14px"><label class="chk" style="display:inline-flex"><input type="checkbox" data-dtook="${esc(k)}" ${took[k] ? 'checked' : ''} ${x.take ? '' : 'disabled'}>已拿</label>
         <span class="dim">${x.lc === 'market' ? '<span class="tag t-hq">上架中</span>' : esc(x.lbl)}：</span>${ic(x.id)}${name(x.id)} <span style="white-space:nowrap"><span class="dim">有</span> <b>${x.q}</b></span> <span class="dim" style="white-space:nowrap">清單要 ${x.need}・</span>${x.take ? `<b style="white-space:nowrap">從這裡拿 ${x.take}</b>` : '<span class="dim">不用從這裡拿</span>'} ${exclBtn(x.id, s, x.lc)}</div>`; }).join('')}</div>`).join('')}</div>`;
