@@ -447,8 +447,9 @@ td.hprod{min-width:10em}
       <button id="dNew">新增清單</button>
       <button class="mini" id="dDel">刪除清單</button>
     </div>
-    <button class="primary" id="dGo">⟳ 重新查價</button>
+    <div class="row"><label class="mini2" style="cursor:pointer" title="選 Allagan Tools 新匯出的 CSV，跟「我的庫存」分頁的匯入是同一份資料">📥 匯入新的庫存檔<input type="file" id="dInvFile" accept=".csv,text/csv" multiple hidden></label><button class="primary" id="dGo">⟳ 重新查價</button></div>
   </div>
+  <div class="status" id="dInvStatus"></div>
   <div class="dim" style="margin-top:6px">為一間房子規劃家具：哪些已經有、放在哪裡、還缺多少；缺的比較直接買或自己做，可以一鍵送到購物清單。</div>
   <div class="divider"></div>
   <div class="qrow">
@@ -5029,6 +5030,8 @@ async function invImport(fl) {
   if (ok.length) invLoad(); else invRender();
 }
 $('#invFile').addEventListener('change', e => { if (e.target.files.length) invImport([...e.target.files]); e.target.value = ''; });
+// 裝潢清單也能直接匯入新的庫存檔（同一份 INV），匯入後立刻重算
+$('#dInvFile').addEventListener('change', async e => { const fl = [...e.target.files]; e.target.value = ''; if (!fl.length) return; await invImport(fl); const st = $('#dInvStatus'); st.className = $('#invStatus').className; st.textContent = $('#invStatus').textContent; renderDeco(); });
 ['dragenter', 'dragover'].forEach(k => $('#invDrop').addEventListener(k, e => { e.preventDefault(); $('#invDrop').classList.add('on'); }));
 ['dragleave', 'drop'].forEach(k => $('#invDrop').addEventListener(k, e => { e.preventDefault(); $('#invDrop').classList.remove('on'); }));
 $('#invDrop').addEventListener('drop', e => { const fl = [...e.dataTransfer.files].filter(f => /\.csv$/i.test(f.name) || f.type === 'text/csv'); if (fl.length) invImport(fl); });
@@ -5182,6 +5185,13 @@ async function decoFetch(force) {
 }
 const TYPEN = { char: '角色', ret: '雇員', fc: '公會', house: '房屋' }, TYPEC = { char: 't-npc', ret: 't-buy', fc: 't-hq', house: 't-craft' };
 const decoSrcTag = (s, T) => `<span class="tag ${TYPEC[T[s]] || ''}">${TYPEN[T[s]] || '其他'}</span> <span title="${esc(s)}">${esc(invSrcShort(s))}</span>`;
+// 目前用到的庫存檔裡最新、最舊的匯出時間，提醒使用者庫存是不是太舊
+function decoInvAge() {
+  const ts = Object.values(INV.files || {}).map(f => f.at).filter(Boolean); if (!ts.length) return '';
+  const d = t => { const x = new Date(t), p = n => String(n).padStart(2, '0'); return `${x.getMonth() + 1}/${x.getDate()} ${p(x.getHours())}:${p(x.getMinutes())}`; };
+  const mx = Math.max(...ts), mn = Math.min(...ts);
+  return `<b>庫存檔時間：${d(mx)}</b>${mn < mx - 864e5 ? `（最舊的檔是 ${d(mn)}）` : ''}。遊戲裡有新變動，重新從 Allagan Tools 匯出後按上方的「📥 匯入新的庫存檔」。<br>`;
+}
 function renderDeco() {
   const out = $('#dOut'), l = DL(); if (!out) return;
   decoListSel();
@@ -5191,7 +5201,7 @@ function renderDeco() {
       <label>這張清單是哪間房子<select id="dHouse"><option value="">（不指定）</option>${houses.map(s => `<option value="${esc(s)}" ${l.house === s ? 'selected' : ''}>${esc(invSrcShort(s))}</option>`).join('')}</select></label>
       ${l.house ? `<label class="chk"><input type="checkbox" id="dOther" ${l.other ? 'checked' : ''}>別的房子已擺設的也算</label>` : ''}
     </div>
-    <div class="hint" style="margin-top:6px">${hasInv ? '庫存照「我的庫存」分頁勾選的角色、位置與「不算」設定計算。選了房子以後，那間房子已經擺好的家具會排在最前面；別的房子擺著的預設不算（通常還要留在那邊用）。' : '<span class="neg">還沒匯入庫存</span>，下面全部當成「完全沒有」。到 <button class="link" data-gotab="inv">🎒 我的庫存</button> 匯入 Allagan Tools 的 CSV 後，就會顯示哪些已經有、放在哪裡。'}</div>
+    <div class="hint" style="margin-top:6px">${hasInv ? decoInvAge() + '庫存照「我的庫存」分頁勾選的角色、位置與「不算」設定計算。選了房子以後，那間房子已經擺好的家具會排在最前面；別的房子擺著的預設不算（通常還要留在那邊用）。' : '<span class="neg">還沒匯入庫存</span>，下面全部當成「完全沒有」。到 <button class="link" data-gotab="inv">🎒 我的庫存</button> 匯入 Allagan Tools 的 CSV 後，就會顯示哪些已經有、放在哪裡。'}</div>
     ${hasInv && (INV.excl || []).length ? `<div class="row" style="gap:8px;margin-top:8px"><span class="dim">已設成不算的：</span>${INV.excl.map(k => { const [id, s, lc] = k.split('|'); return `<span class="tag dim">${esc(name(+id))}（${esc(invSrcShort(s))} ${esc(invLocLbl('', lc))}）<button class="link" data-iuncl="${esc(k)}" title="恢復算進庫存">✕</button></span>`; }).join(' ')}</div>` : ''}</div>`;
   if (!l.items.length) { out.innerHTML = h + '<div class="card empty"><h2>清單是空的</h2><p class="dim">在上面搜尋家具加入，或按「📋 貼上家具清單」一次貼很多樣。</p></div>'; return; }
   const rows = l.items.map(it => decoRow(l, it));
