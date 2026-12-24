@@ -314,6 +314,39 @@ body.dragging-fav,body.dragging-fav *{cursor:grabbing!important;user-select:none
 .battle>*,.battlewrap>*{min-width:0}
 .card .title,.card .orig{overflow-wrap:anywhere}
 select{max-width:100%}
+/* header：更多選單、標題回首頁 */
+header h1 a{color:inherit;text-decoration:none}
+.navmore{position:relative}
+#moreBtn .caret{opacity:.6;margin-left:-.15em;transition:transform .15s}
+#moreBtn[aria-expanded="true"] .caret{transform:rotate(180deg)}
+.moremenu{position:absolute;top:calc(100% + 6px);left:0;z-index:30;min-width:200px;display:flex;flex-direction:column;gap:2px;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.5)}
+.moremenu.alignr{left:auto;right:0}
+nav .moremenu button{width:100%;justify-content:flex-start;padding:9px 12px;white-space:nowrap;color:var(--text)}
+nav .moremenu button:hover,nav .moremenu button:focus-visible{background:var(--panel2);outline:none}
+/* 首頁 */
+#tab-home{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.hlead{margin:6px 0 0;font-size:21px;font-weight:700;text-align:center;color:var(--text)}
+.hmain{display:flex;flex-direction:column;align-items:flex-start;gap:8px;width:100%;text-align:left;padding:22px 24px;border:2px solid var(--gold);border-radius:16px;background:linear-gradient(135deg,rgba(242,180,58,.16),rgba(242,180,58,.03) 60%),var(--panel)}
+.hmain:hover{border-color:var(--gold2);background:linear-gradient(135deg,rgba(242,180,58,.24),rgba(242,180,58,.05) 60%),var(--panel)}
+.hbadge{font-size:12.5px;font-weight:700;padding:2px 10px;border-radius:999px;background:var(--gold);color:#1a1200}
+.hmt{display:flex;align-items:center;gap:.4em;font-size:26px;font-weight:800;color:var(--gold2)}
+.hmt .ic{color:var(--gold)}
+.hmd{color:var(--muted);font-size:15px}
+.hgo{margin-top:4px;padding:8px 18px;border-radius:8px;background:var(--gold);color:#1a1200;font-weight:700}
+.hmain:hover .hgo{background:var(--gold2)}
+.hsec h2{margin-bottom:4px}
+.hgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+#homeCat{grid-template-columns:repeat(5,1fr)}
+@media (max-width:760px){ #homeCat{grid-template-columns:repeat(3,1fr)} }
+.hbtn{display:flex;align-items:center;gap:10px;min-height:56px;padding:8px 12px;text-align:left;border-radius:10px;border-left:4px solid var(--hc,var(--line))}
+.hbtn:hover{border-color:var(--hc,var(--gold));background:#26262e}
+.hbtn .cov{width:40px;height:40px;border-radius:6px}
+.hbtn .hb{display:flex;flex-direction:column;min-width:0;line-height:1.3}
+.hbtn .hb b{font-size:15px}
+.hbtn .hb small{color:var(--muted);font-size:12px}
+.hmore{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 18px;color:var(--muted);padding:2px 0 8px}
+.hmore a{color:var(--muted);text-decoration:underline;text-underline-offset:3px}
+.hmore a:hover{color:var(--gold2)}
 @media (hover:none){ .kbhint{display:none} .cell .x,.cell .pl{display:block} }
 @media (max-width:760px){
   .battle{grid-template-columns:1fr 1fr}
@@ -325,9 +358,9 @@ select{max-width:100%}
   .spsel .sptxt{display:none}
   .spsel select{font-size:12.5px;padding:3px 4px;max-width:44vw}
   nav button{padding:5px 9px;font-size:14px}
-  nav{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-  nav::-webkit-scrollbar{display:none}
+  nav{width:100%;gap:4px}
   nav button{white-space:nowrap;flex:none}
+  nav .moremenu button{padding:11px 12px;font-size:15px}
   main{padding:14px 12px 120px}
   .panel{padding:14px}
   #albumSel{min-width:0!important;width:100%}
@@ -384,22 +417,37 @@ select{max-width:100%}
   .others{grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin:6px 0 0}
   .ocard .cell{height:112px}
   .buygrid{grid-template-columns:1fr}
+  .hlead{font-size:17px}
+  .hmain{padding:16px}
+  .hmt{font-size:22px}
   .sharegrid{grid-template-columns:1fr 1fr}
+}
+@media (max-width:600px){
+  .hgrid,#homeCat{grid-template-columns:1fr 1fr;gap:8px}
+  .hbtn{min-height:52px;padding:8px 10px;gap:8px}
+  .hbtn .cov{width:34px;height:34px}
+  .hbtn .hb b{font-size:14px}
 }
 </style>
 </head>
 <body>
 <header>
-  <h1>FF14 音樂排名</h1>
+  <h1><a href="#home" id="homeLink">FF14 音樂排名</a></h1>
   <nav id="nav">
+    <button data-tab="home"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/></svg><span>首頁</span></button>
     <button data-tab="hot"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c.8 3.3 5 5.4 5 10.2A5 5 0 0 1 7 13.4c0-2.3 1.1-3.8 2.3-4.8.2 1.7 1 2.7 2 3.2C10.9 8.9 11.3 6 12 3z"/></svg><span>熱門 100 首</span></button>
     <button data-tab="album"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 6.5A5.5 5.5 0 0 0 6.5 12"/></svg><span>專輯排名</span></button>
     <button data-tab="cat"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 3 7.5l9 4.5 9-4.5z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/></svg><span>分類排名</span></button>
-    <button data-tab="fav"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.4a4.2 4.2 0 0 1 7.5 2.4C19.5 15.4 12 20 12 20z"/></svg><span>喜好清單</span></button>
-    <button data-tab="lib"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span>曲庫／自訂曲目</span></button>
-    <button data-tab="stats"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18"/><path d="M6 17v-5"/><path d="M11 17V7"/><path d="M16 17v-8"/><path d="M20 17v-3"/></svg><span>統計</span></button>
-    <button data-tab="hist"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 3.5v5h5"/><path d="M12 7.5V12l3 2"/></svg><span>排名紀錄</span></button>
-    <button data-tab="buy"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 7.5h13l-1.2 12.5H6.7z"/><path d="M9 7.5a3 3 0 0 1 6 0"/></svg><span>支持原作</span></button>
+    <div class="navmore" id="navMore">
+      <button id="moreBtn" aria-haspopup="true" aria-expanded="false" aria-controls="moreMenu"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg><span>更多</span><svg class="ic caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>
+      <div class="moremenu hidden" id="moreMenu" role="menu">
+      <button role="menuitem" data-tab="fav"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.4a4.2 4.2 0 0 1 7.5 2.4C19.5 15.4 12 20 12 20z"/></svg><span>喜好清單</span></button>
+      <button role="menuitem" data-tab="lib"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span>曲庫／自訂曲目</span></button>
+      <button role="menuitem" data-tab="stats"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18"/><path d="M6 17v-5"/><path d="M11 17V7"/><path d="M16 17v-8"/><path d="M20 17v-3"/></svg><span>統計</span></button>
+      <button role="menuitem" data-tab="hist"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 3.5v5h5"/><path d="M12 7.5V12l3 2"/></svg><span>排名紀錄</span></button>
+      <button role="menuitem" data-tab="buy"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 7.5h13l-1.2 12.5H6.7z"/><path d="M9 7.5a3 3 0 0 1 6 0"/></svg><span>支持原作</span></button>
+      </div>
+    </div>
   </nav>
   <label class="spsel" data-noi18n>🌐 <select id="langSel" aria-label="Language"></select></label>
   <label class="spsel" title="比你進度新的版本內容（使用場景、樂譜入手方式）會先摺起來">🛡 <span class="sptxt">防劇透・我玩到</span> <select id="spoilerSel"></select></label>
@@ -411,6 +459,27 @@ select{max-width:100%}
     <div class="row" style="margin-top:8px"><span class="small">我玩到：</span><select id="spBannerSel"></select><button class="primary" id="spBannerOk">確定</button><button class="ghost" id="spBannerAll">我都玩完了，不用防劇透</button></div>
   </div>
   <div class="banner hidden" id="fileBanner">⚠️ 你是直接打開 HTML 檔，YouTube 不允許這種情況在頁面內播放（會出現「錯誤 153」）。目前試聽會改用 <b>YouTube 小視窗</b>播放。<br>想要在頁面內直接播放：把這個檔案放到網路上再打開，例如拖曳到 <a href="https://app.netlify.com/drop" target="_blank" rel="noopener">Netlify Drop</a>（免費、免安裝），或放上 GitHub Pages。</div>
+  <!-- 首頁：第一次進站的入口 -->
+  <section id="tab-home" class="hidden">
+    <p class="hlead">邊聽邊二選一，排出你心中的 FF14 神曲</p>
+    <button class="hmain" id="homeHot" data-home="hot">
+      <span class="hbadge">第一次玩推薦</span>
+      <span class="hmt"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c.8 3.3 5 5.4 5 10.2A5 5 0 0 1 7 13.4c0-2.3 1.1-3.8 2.3-4.8.2 1.7 1 2.7 2 3.2C10.9 8.9 11.3 6 12 3z"/></svg><span>熱門 100 首</span></span>
+      <span class="hmd">YouTube 播放次數最多的 100 首。選「只選前 3 名」最快，不熟的曲子也可以先取消勾選。</span>
+      <span class="hgo">前往排名 ▶</span>
+    </button>
+    <div class="panel hsec">
+      <h2 class="ich"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 6.5A5.5 5.5 0 0 0 6.5 12"/></svg><span>挑一個資料片</span></h2>
+      <div class="muted small">只排這個資料片原聲帶裡的曲子</div>
+      <div class="hgrid" id="homeEx"></div>
+    </div>
+    <div class="panel hsec">
+      <h2 class="ich"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 3 7.5l9 4.5 9-4.5z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/></svg><span>挑一種曲目類型</span></h2>
+      <div class="muted small">全部資料片一起比</div>
+      <div class="hgrid" id="homeCat"></div>
+    </div>
+    <div class="hmore small" id="homeLinks"></div>
+  </section>
   <!-- ranking (shared by album & cat) -->
   <section id="tab-rank">
     <div id="rank-setup" class="panel">
@@ -1102,12 +1171,71 @@ $('#favFromRank').onclick=()=>{ const h=store.get('hist',[]); if(!h.length){ toa
 $('#favClear').onclick=()=>{ const b=$('#favClear'); if(b.dataset.arm){ favs=[]; saveFavs(); renderFav(); delete b.dataset.arm; b.textContent='清空'; } else { b.dataset.arm=1; b.textContent='再按一次確認清空'; setTimeout(()=>{delete b.dataset.arm;b.textContent='清空';},3000); } };
 function rsBits(t){ const r=reasons[t.id]; return {line: r?`<div class="rsv">💬 ${esc(r)}</div>`:'', btn:`<button class="ghost rsbtn" data-rs="${esc(t.id)}" title="喜歡的理由">✎</button>`}; }
 
+// ---------- 首頁 ----------
+const HOME_CATS=['T','M','D','R','A'];
+function renderHome(){
+  $('#homeEx').innerHTML=EXK.map(k=>{
+    const a=DATA.albums.find(x=>x.t==='ost'&&x.ex===k); if(!a) return '';
+    return `<button class="hbtn" data-hex="${a.k}" style="--hc:${EX[k].c}" title="${esc(a.n)}">${coverImg(a.k)}<span class="hb"><b>${EX[k].n}</b><small>${albumTracks(a.k).length} 首</small></span></button>`;
+  }).join('');
+  const incP=$('#incPatch').checked;
+  $('#homeCat').innerHTML=HOME_CATS.map(c=>{
+    const n=allTracks().filter(t=>!t.arr&&EXK.includes(t.ex)&&t.cat===c&&(incP||!t.patch)).length;
+    return `<button class="hbtn" data-hcat="${c}" style="--hc:var(--${c})"><span class="hb"><b>${CAT[c]}</b><small>${n} 首</small></span></button>`;
+  }).join('');
+  $('#homeLinks').innerHTML=`<a href="#album" data-hgo="album">自己挑專輯組合</a><a href="#cat" data-hgo="cat">自己挑分類組合</a><a href="#fav" data-hgo="fav">我的喜好清單</a>`+(store.get('hist',[]).length?`<a href="#hist" data-hgo="hist">看我上次的排名</a>`:'');
+}
+// 從首頁一鍵進入：有還沒排完的就先帶回去；排完的結果清掉，換上新設定
+function homeStart(m,apply){
+  const s=R.sessions[m];
+  if(s&&!s.done){ toast(T('你有一場還沒排完的，先帶你回去')); setTab(m); window.scrollTo(0,0); return; }
+  R.sessions[m]=null; saveSessions();
+  if(apply) apply();
+  R.sel[m]=new Set(); setTab(m); window.scrollTo(0,0);
+}
+$('#tab-home').onclick=e=>{
+  const b=e.target.closest('[data-home],[data-hex],[data-hcat],[data-hgo]'); if(!b) return;
+  e.preventDefault();
+  if(b.dataset.home==='hot') homeStart('hot',()=>{ if(store.get('topK_hot',null)===null) store.set('topK_hot','3'); });
+  else if(b.dataset.hex){ const k=b.dataset.hex; homeStart('album',()=>{ albumPick=new Set([k]); saveAlbumPick(); renderAlbumPick(); }); }
+  else if(b.dataset.hcat){ const c=b.dataset.hcat; homeStart('cat',()=>{ catState.ex=EXK.slice(); catState.cat=c; store.set('catState',catState); syncCatChips(); }); }
+  else if(b.dataset.hgo){ setTab(b.dataset.hgo); window.scrollTo(0,0); }
+};
 // ---------- tabs ----------
 let tab='album';
-document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
+document.querySelectorAll('#nav button[data-tab]').forEach(b=>b.onclick=()=>{ closeMore(); setTab(b.dataset.tab); });
+$('#homeLink').onclick=e=>{ e.preventDefault(); closeMore(); setTab('home'); window.scrollTo(0,0); };
+// 「更多」下拉：點外面、Esc、Tab 離開都會關；方向鍵在選項間移動
+const moreItems=()=>[...document.querySelectorAll('#moreMenu button')];
+function openMore(focusFirst){
+  const m=$('#moreMenu'); m.classList.remove('hidden','alignr'); $('#moreBtn').setAttribute('aria-expanded','true');
+  if(m.getBoundingClientRect().right>document.documentElement.clientWidth-6) m.classList.add('alignr');
+  if(focusFirst){ const L=moreItems(); (L.find(b=>b.classList.contains('on'))||L[0]).focus(); }
+}
+function closeMore(refocus){
+  if($('#moreMenu').classList.contains('hidden')) return;
+  $('#moreMenu').classList.add('hidden'); $('#moreBtn').setAttribute('aria-expanded','false');
+  if(refocus) $('#moreBtn').focus();
+}
+$('#moreBtn').onclick=e=>{ $('#moreMenu').classList.contains('hidden')?openMore(e.detail===0):closeMore(); };
+$('#moreBtn').addEventListener('keydown',e=>{ if(e.key==='ArrowDown'){ e.preventDefault(); openMore(true); } });
+$('#navMore').addEventListener('keydown',e=>{ if(e.key==='Escape'&&!$('#moreMenu').classList.contains('hidden')){ e.preventDefault(); closeMore(true); } });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!$('#moreMenu').classList.contains('hidden')&&!$('#navMore').contains(document.activeElement)) closeMore(); });
+$('#moreMenu').addEventListener('keydown',e=>{
+  const L=moreItems(), i=L.indexOf(document.activeElement);
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); L[(i+(e.key==='ArrowDown'?1:L.length-1))%L.length].focus(); }
+  else if(e.key==='Home'||e.key==='End'){ e.preventDefault(); L[e.key==='Home'?0:L.length-1].focus(); }
+});
+$('#navMore').addEventListener('focusout',e=>{ if(e.relatedTarget&&!$('#navMore').contains(e.relatedTarget)) closeMore(); }); // relatedTarget 為空（Safari 點按鈕不給焦點）交給下面的 click 處理
+document.addEventListener('click',e=>{ if(!e.target.closest('#navMore')) closeMore(); });
 function setTab(t){
   tab=t;
-  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
+  document.querySelectorAll('#nav button[data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
+  $('#moreBtn').classList.toggle('on',!!document.querySelector('#moreMenu [data-tab="'+t+'"]'));
+  $('#tab-home').classList.toggle('hidden',t!=='home');
+  if(t==='home') renderHome();
+  // 防劇透提示條：首頁不顯示，到其他頁才提醒
+  $('#spBanner').classList.toggle('hidden',t==='home'||store.get('spoilerUpTo',null)!==null);
   $('#tab-rank').classList.toggle('hidden',!(t==='album'||t==='cat'||t==='hot'||t==='final'||t==='pool'));
   $('#tab-stats').classList.toggle('hidden',t!=='stats');
   if(t==='stats') renderStats();
@@ -1828,7 +1956,7 @@ async function rebuildShare(){
       : `💻 <b>電腦</b>：按「發到 Threads」會下載${many}並開啟發文頁（文字已帶入），再把${many}一起拖進貼文。`)
       + (!$('#shLink').checked?'<br>🔗 貼文附的是網站連結。勾選「貼文附上我的結果連結」，朋友點開就能直接看到你的結果（連結比較長）。'
         : fits?'<br>🔗 貼文裡的連結點開就能看到你的完整結果，朋友可以直接試聽、按「我也來排」。'
-        :'<br>🔗 結果連結太長，放不進 Threads 的 500 字上限，貼文改用網站連結；可以按「複製結果連結」貼在<b>第一則回覆</b>。');
+        :'<br>🔗 結果連結太長，放不進 Threads 的 500 字上限，貼文改用網站連結；可以按「複製結果連結」貼在<b>第一則回覆</b>裡。');
   }catch(e){
     console.error(e); if(my!==SH.seq) return;
     $('#shPreview').innerHTML='<div class="muted small" style="padding:50px 0">分享圖產生失敗，請重試</div>';
@@ -1965,7 +2093,9 @@ function renderView(){
   const who=o.n?esc(o.n):'有人';
   if(o.k==='r'){
     const items=(o.o||[]).map(decTrack);
-    box.innerHTML=`<div class="vhead"><div class="muted small">🎵 朋友分享的排名</div><h2>${esc(o.x&&o.x.m==='one'&&!o.x.t?TF('{0} 推的曲子！',o.n||T('有人')):TF('{0} 的「{1}」',o.n||T('有人'),o.x?ctxTitle(o.x):T(o.t||'排名')))}</h2></div>
+    let vt=o.x&&o.x.m==='one'&&!o.x.t?TF('{0} 推的曲子！',o.n||T('有人')):TF('{0} 的「{1}」',o.n||T('有人'),o.x?ctxTitle(o.x):T(o.t||'排名'));
+    if(!o.n&&/^(zh|ja)/.test(LANG)) vt=vt.replace(T('有人')+' ',T('有人')); // 「有人的…」「誰かの…」不空格；有名字或其他語言照原樣
+    box.innerHTML=`<div class="vhead"><div class="muted small">🎵 朋友分享的排名</div><h2>${esc(vt)}</h2></div>
       <div class="result"><ol>${items.map((x,i)=>{ const t=TR[x.id]; if(!t) return ''; return `<li><span class="rank ${i<3?'r'+(i+1):''}">${i+1}</span>${playBtn(t)}<div class="t" style="flex:1;min-width:0"><div>${tdLink(t)}</div><div class="small muted">${exTag(t.ex)} ${t.cat&&CAT[t.cat]?catTag(t.cat):''} ${esc(t.album||'')}</div>${x.r?`<div class="rsv">💬 ${esc(x.r)}</div>`:''}</div></li>`; }).join('')}</ol></div>
       ${o.m?`<div class="muted small" style="margin-top:6px">…還有 ${o.m} 首沒放進連結</div>`:''}
       <div class="row" style="margin-top:16px"><button class="primary" id="vTry">${o.x&&(o.x.m==='fav'||o.x.m==='one'||o.x.m==='final')?'我也來做一份 ▶':o.x?'我也來排這個 ▶':'我也來排 ▶'}</button><button id="vHot">🔥 從熱門 100 首開始</button></div>`;
@@ -1991,12 +2121,12 @@ $('#viewBox').onclick=e=>{
 
 // init
 if(!EMBED_OK) $('#fileBanner').classList.remove('hidden');
-const TABS=['hot','album','cat','final','pool','fav','stats','lib','hist','buy'];
+const TABS=['home','hot','album','cat','final','pool','fav','stats','lib','hist','buy'];
 const start = (location.hash||'').slice(1);
 function routeHash(t,first){
   if(t.startsWith('s=')) openView(t.slice(2));
   else if(t.startsWith('r=')){ try{ VIEW=parseCompact(t.slice(2)); setTab('view'); }catch(e){ toast('這個分享連結無法讀取，可能被截斷了'); setTab('hot'); } }
-  else if(first) setTab(TABS.includes(t)?t:'hot');
+  else if(first) setTab(TABS.includes(t)?t:'home');
   else if(t!==tab&&TABS.includes(t)) setTab(t);
 }
 routeHash(start,true);
