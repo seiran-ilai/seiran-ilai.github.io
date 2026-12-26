@@ -1803,8 +1803,8 @@ function manualForm(b, mc) {
   const cheapest = live.length ? live[0] : null;
   const left = Math.max(1, b.need - mc.have);
   return `<div class="mform"><b style="align-self:center">記錄實際購買：</b>
-    <label>數量<input class="m-q" type="number" min="1" value="${left}" style="width:80px"></label>
     <label>單價<input class="m-p" type="number" min="1" value="${cheapest ? cheapest.pricePerUnit : ''}" style="width:90px" placeholder="實際單價"></label>
+    <label>數量<input class="m-q" type="number" min="1" value="${left}" style="width:80px"></label>
     <label>伺服器<select class="m-w">${worlds.map(w => `<option ${cheapest && cheapest.worldName === w ? 'selected' : ''}>${esc(w)}</option>`).join('')}<option value="其他">其他</option></select></label>
     ${canHq(b.id) ? '<label class="chk"><input type="checkbox" class="m-hq">HQ</label>' : ''}
     <button class="primary" data-madd="${b.id}">記錄</button><button class="link" data-mtoggle="${b.id}">取消</button>
