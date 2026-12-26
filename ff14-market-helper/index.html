@@ -307,6 +307,33 @@ td.hprod{min-width:10em}
 .srcs{max-width:100%}
 .srcs>*{max-width:100%;min-width:0;overflow-wrap:anywhere;white-space:normal}
 .status.warn{color:var(--hq)}
+/* 精簡顯示：只留下決定要買什麼、要花多少需要的資訊 */
+.setdet{margin:2px 0 10px}.setdet>summary{cursor:pointer;color:var(--mute);font-size:13px}.setdet>.row{margin-top:8px}
+body.slim :is(#bOut,#out) :is(.shopbox>.hint,.mnote,.runhint),body.slim #bOut .star{display:none}
+body.slim :is(#bOut,#out) .stree tr.st:not(.open) :is(.srcs,.also,.alts:not(.warn)){display:none}
+body.slim :is(#bOut,#out) .stree tr.st-root .alts:not(.pick){display:none!important}
+body.slim :is(#bOut,#out) .stree tr.st-root .alts.pick{display:flex!important}
+body.slim :is(#bOut,#out) :is(.stree .lr.plan .t-buy,.st-root .also,.world .also){display:none}
+@media (max-width:767px){
+body.slim #bOut :is(.stree,.stree>tbody,.stree>tbody>tr,.stree>tbody>tr>td){display:block;min-width:0}
+body.slim #bOut .stree>thead{display:none}
+body.slim #bOut .stree>tbody>tr.st{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;border-bottom:1px solid var(--line)}
+body.slim #bOut .stree>tbody>tr.st>td{border:0;padding-top:4px;padding-bottom:4px}
+body.slim #bOut .stree>tbody>tr.st>td:nth-child(3){grid-column:2;grid-row:1}
+body.slim #bOut .stree>tbody>tr.st>td:nth-child(2){grid-column:1;grid-row:2}
+body.slim #bOut .stree>tbody>tr.st>td:nth-child(4){grid-column:2;grid-row:2}
+body.slim #bOut .stree>tbody>tr.st-root>td:nth-child(2){grid-column:1/-1}
+body.slim #bOut .stree>tbody>tr.st-root>td:nth-child(4){display:none}
+body.slim #bOut .stree>tbody>tr:not(.st)>td{padding-left:8px!important}
+}
+body.slim #bOut .roots :is(th,td):is(:nth-child(6),:nth-child(8)){display:none}
+body.slim #bOut .roots.nobuy :is(th,td):is(:nth-child(5),:nth-child(9))>div{display:none}
+body.slim #mOut .mt .star,body.slim #mOut .mtags .tg-pos:nth-child(n+4){display:none}
+body.slim #mOut .mt.vp :is(th,td):is(:nth-child(4),:nth-child(8),:nth-child(12)),body.slim #mOut .mt.vp:not(.ps-plot) :is(th,td):nth-child(9),body.slim #mOut .mt.vp:not(.ps-pday) :is(th,td):nth-child(11){display:none}
+body.slim #mOut .mt.vs :is(th,td):is(:nth-child(5),:nth-child(10),:nth-child(13),:nth-child(15)){display:none}
+body.slim #mOut .mt.vs:not(.k-stable) :is(th,td):is(:nth-child(7),:nth-child(8)){display:none}
+body.slim #mOut .mt.vs:not(.k-hot) :is(th,td):nth-child(9){display:none}
+body.slim #mOut .mt.vs:not(.k-bulk) :is(th,td):nth-child(11){display:none}
 </style>
 </head>
 <body>
@@ -575,7 +602,9 @@ td.hprod{min-width:10em}
     <tr><td class="nm">上架 vs 行情</td><td>目前全 DC 最低一筆上架價，對比近 7 天成交行情。低於行情 30% 以上會標「上架價遠低於行情」，代表有人低價拋售，現在上架要跟著降價或先等等。</td></tr>
     <tr><td class="nm">行情（中位數）</td><td>以「賣出數量」加權的成交單價中位數，避免少數亂價成交（例如 1 個賣 10 萬）扭曲結果；成交太少的時段不計算漲跌。</td></tr>
     <tr><td class="nm">最好賺</td><td>每個利潤＝售價 − 用現在市價買材料做出來的成本；利潤率＝利潤 ÷ 成本；市場每日利潤空間＝每個利潤 × 日均量（市場夠不夠大）。</td></tr>
-    <tr><td class="nm">推薦分</td><td>綜合：<b>做來賣的利潤 25％</b>（利潤率 10、市場每日利潤空間 10、每筆可賺 5）、成交穩定度 20％、漲幅 15％、貨少 10％、成交額 10％、習慣大量買 10％、短期動能 5％、買家數 5％。虧錢或非合成品的利潤分為 0。只是排序參考。</td></tr>
+    <tr><td class="nm">推薦分</td><td>綜合：<b>做來賣的利潤 25％</b>（利潤率 10、市場每日利潤空間 10、每筆可賺 5）、成交穩定度 20％、漲幅 15％、貨少 10％、成交額 10％、習慣大量買 10％、短期動能 5％、買家數 5％。虧錢或非合成品的利潤分為 0。再扣<b>風險分</b>（最多 25）：你的伺服器賣完要超過 3 天就開始扣，14 天以上扣 15；售價跌不到 20% 就會賠的，利潤越薄扣越多，最多 10，做來賣會虧的直接扣 10。只是排序參考。</td></tr>
+    <tr><td class="nm">賣完天數與建議數量</td><td>雇員只能在自己的伺服器上架，所以在 ⚙ 設定選好「賣出：雇員在」後，賣完天數＝（那個伺服器的在售量＋你打算做的數量，沒填就用 5 個）÷ 那個伺服器近 7 天的日均量。「建議一次最多」＝那個伺服器 3 天的銷量 − 現在的在售量，也就是連同別人的貨 3 天內賣得完的量。</td></tr>
+    <tr><td class="nm">跌幾 % 就賠</td><td>售價比現在低超過這個比例，扣稅後就低於材料成本。數字越小越危險，一次做很多時尤其要看。</td></tr>
   </tbody></table>
   <div class="note">資料來源為 Universalis 玩家上傳，冷門物品可能有缺漏。物品名稱與分類取自繁中服解包資料。</div>
 </details>
@@ -867,7 +896,7 @@ $('#setSum').addEventListener('click', () => { $('#setPanel').hidden = false; $(
 S.sellRate = 0.05; S.sellCfg = (() => { try { return JSON.parse(localStorage.getItem('ffcc:sell')) || { world: '', city: 'Limsa Lominsa' }; } catch (e) { return { world: '', city: 'Limsa Lominsa' }; } })();
 const sellNet = p => p == null ? null : p * (1 - S.sellRate);
 async function loadSellRate() {
-  const w = S.sellCfg.world; if (!w) { S.sellRate = 0.05; $('#sellRateTxt').textContent = '（預設 5%）'; return; }
+  const w = S.sellCfg.world; if (!w) { S.sellRate = 0.05; $('#sellRateTxt').textContent = '（預設 5%）'; refreshAll(); return; }
   try { const j = await cachedJSON(`${API}/tax-rates?world=${encodeURIComponent(w)}`, 3600e3); const r = j && j[S.sellCfg.city]; S.sellRate = r != null ? r / 100 : 0.05; $('#sellRateTxt').textContent = `本週賣出稅 ${Math.round(S.sellRate * 100)}%`; }
   catch (e) { S.sellRate = 0.05; $('#sellRateTxt').textContent = '（讀不到稅率，用 5%）'; }
   refreshAll();
@@ -985,12 +1014,20 @@ async function copyText(txt) {
   try { await navigator.clipboard.writeText(txt); return true; }
   catch (e) { const ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e2) {} ta.remove(); return ok; }
 }
-document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('ownpanel')) { S.ownPanelOpen = e.target.open; saveShopSet(); } }, true);
+document.addEventListener('toggle', e => { const c = e.target.classList; if (c && c.contains('setdet')) S.setOpen = e.target.open; else if (c && c.contains('ownpanel') && !e.target.id) { if (S.slim) S.ownSlim = e.target.open; else { S.ownPanelOpen = e.target.open; saveShopSet(); } } }, true);
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-copy]'); if (!b) return;
   e.preventDefault(); e.stopPropagation();
   toast((await copyText(b.dataset.copy)) ? `已複製：${b.dataset.copy}` : '複製失敗，請手動選取文字');
 }, true);
+// 精簡顯示：預設開啟，購物清單、成本計算的「要買什麼」與市場趨勢共用
+S.slim = LS.get('ffcc:slim', true); document.body.classList.toggle('slim', S.slim);
+const slimBtn = () => `<button class="mini2 ${S.slim ? 'on' : ''}" data-slim="1" aria-pressed="${!!S.slim}" title="切換精簡顯示與完整資訊">${S.slim ? '✓ 精簡顯示' : '精簡顯示'}</button>`;
+document.addEventListener('click', e => {
+  if (!e.target.closest('[data-slim]')) return;
+  S.slim = !S.slim; LS.set('ffcc:slim', S.slim); document.body.classList.toggle('slim', S.slim);
+  refreshAll(); if (typeof MK !== 'undefined' && MK.rows && MK.meta) renderMkt();
+});
 const saveShopSet = () => LS.set('ffcc:shopset', { shopN: S.shopN, hideDone: S.hideDone, view: S.view, buyMode: S.buyMode, showAlt: S.showAlt, showList: S.showList, fewWorlds: S.fewWorlds, fewTol: S.fewTol, ownPanelOpen: S.ownPanelOpen, ownView: S.ownView, invDed: S.invDed });
 document.querySelectorAll('.seg[data-k="buyMode"] button').forEach(x => x.classList.toggle('on', x.dataset.v === S.buyMode));
 
@@ -1776,8 +1813,8 @@ function manualForm(b, mc) {
 }
 // 一鍵複製名稱
 // 可自製的半成品是否展開配方：預設照「展開子材料」設定，個別可收起或展開
-const altShown = id => S.altClosed.has(id) ? false : S.altOpen.has(id) ? true : S.showAlt;
-const listShown = (id, adopted) => S.treeClosed.has(id) ? false : S.treeOpen.has(id) ? true : adopted && S.showList;
+const altShown = id => S.altClosed.has(id) ? false : S.altOpen.has(id) ? true : S.showAlt && !S.slim;
+const listShown = (id, adopted) => S.treeClosed.has(id) ? false : S.treeOpen.has(id) ? true : adopted && S.showList && !S.slim;
 // 道具圖示：用解包資料的圖示編號向 XIVAPI 取圖；載入失敗就隱藏，只顯示文字
 const iconUrl = id => { const n = ITEMS[id] && ITEMS[id][5]; if (!n) return ''; const s = String(n).padStart(6, '0'); return `https://xivapi.com/i/${s.slice(0, 3)}000/${s}.png`; };
 // 圖示載入失敗（xivapi 一次要太多張時會擋）：先換 v2.xivapi 重試一次，再失敗就換成中性的灰框，不留空白
@@ -1848,7 +1885,7 @@ function srcTag(id, mode, j, o) {
   else if (mode === 'craft') main = ['craft', `自己做・${j || (RECIPES[id] ? RECIPES[id][0].j : '')}`, 't-craft'];
   else main = w.find(x => !['buy', 'npc', 'craft'].includes(x[0])) || (marketable(id) ? ['buy', '市場（目前沒有上架）', 't-na'] : ['other', '商城／活動／兌換', 't-na']);
   const also = w.filter(x => x[0] !== main[0] && !(o.noDetail && SRC_DETAIL.includes(x[0])));
-  return (o.noMain ? '' : `<span class="tag ${main[2]}">${esc(main[1])}</span>`) + (also.length ? (o.block ? `<div class="dim" style="margin-top:2px">其他方式：${also.map(x => esc(x[1])).join('・')}</div>` : ` <span class="dim">其他方式：${also.map(x => esc(x[1])).join('・')}</span>`) : '');
+  return (o.noMain ? '' : `<span class="tag ${main[2]}">${esc(main[1])}</span>`) + (also.length ? (o.block ? `<div class="dim also" style="margin-top:2px">其他方式：${also.map(x => esc(x[1])).join('・')}</div>` : ` <span class="dim also">其他方式：${also.map(x => esc(x[1])).join('・')}</span>`) : '');
 }
 // 買不到的東西怎麼取得：有 NPC／兌換／軍票／部隊點數／採集資料的列 srcLine（標籤和內容只出現一次）；都沒有的標「商城／其他」
 // line＝false 時不附 srcLine（呼叫端自己會接）
@@ -1954,7 +1991,7 @@ function ownPanel(F) {
         <td class="n"><input type="number" min="0" data-ownq="${x.id}" value="${o ? o.qty : ''}" placeholder="0" class="${o ? 'has' : ''}">${BQ[x.id] ? ` <span class="pos" title="在購物清單勾選已買的數量，會自動算進來">＋已買 ${BQ[x.id]}</span>` : ''}${x.rem > 0 ? ` <button class="link" data-ownall="${x.id}:${(o ? o.qty : 0) + x.rem}">全有</button>` : ''}</td>
         <td class="n">${x.need === 0 ? '<span class="dim">不用準備</span>' : x.rem === 0 ? '<span class="pos">夠了</span>' : x.ready ? `<span class="pos" title="材料都夠了，自己做 ${x.crafts} 次就有（水晶另計）">材料齊了・做 ${x.crafts} 次</span>` : `<b>${x.rem}</b>${x.craft ? ` <span class="dim">做 ${x.crafts} 次</span>` : ''}`}</td></tr>`; }).join('')}</tbody></table></div>`;
   }
-  return `<details class="ownpanel" ${S.ownPanelOpen ? 'open' : ''}><summary>我有的東西${n ? `（已填 ${n} 項）` : ''}　<span class="dim">填每樣東西總共有幾個；有了半成品，它的原料會自動變成「不用準備」</span></summary>
+  return `<details class="ownpanel" ${(S.slim ? S.ownSlim : S.ownPanelOpen) ? 'open' : ''}><summary>我有的東西${n ? `（已填 ${n} 項）` : ''}　<span class="dim">填每樣東西總共有幾個；有了半成品，它的原料會自動變成「不用準備」</span></summary>
     <div class="row" style="margin:8px 0">
       <span class="seg sm"><button data-ownview="flat" class="${mode === 'flat' ? 'on' : ''}">總表</button><button data-ownview="tree" class="${mode === 'tree' ? 'on' : ''}">照配方（樹狀）</button></span>
       ${typeof invHas === 'function' && invHas() ? (() => { const { rows, crys } = stockRows(F), ids = [...new Set(rows.concat(crys).filter(x => !x.root).map(x => x.id))]; return `<button class="mini2" data-owninv="${ids.join(',')}" title="把「我的庫存」分頁匯入的數量填進來（只填這次用得到的）">🎒 從我的庫存帶入</button>`; })() : ''}
@@ -2084,7 +2121,7 @@ function shopTree(F, tax) {
       if (c && c.cost < Infinity) opts.push(['craft', '用原料自己做', c.cost]);
       if (opts.length >= 2) {
         const best = opts.reduce((x, y) => y[2] < x[2] ? y : x);
-        how += `<div class="alts"><span class="dim">比較：</span>${opts.map(([k, t, v]) => {
+        how += `<div class="alts ${n.mode !== best[0] ? 'warn' : ''}"><span class="dim">比較：</span>${opts.map(([k, t, v]) => {
           const tag = k === best[0] ? ' <span class="tag t-npc">最划算</span>' : ` <span class="dim">貴 ${fmt(v - best[2])}</span>`;
           return k === n.mode ? `<span class="cmpo on">${t} <b>${fmt(v)}</b>・採用中${tag}</span>` : `<button class="cmpo" data-ovr="${n.id}:${k}" title="改用這個方式">${t} <b>${fmt(v)}</b>${tag}</button>`;
         }).join('')}${n.mode !== best[0] ? ` <span class="tag t-hq">${n.manual ? '手動指定' : '已買了一部分，維持原方式'}</span>` : ''}${n.manual ? ` <button class="link" data-ovr="${n.id}:">恢復自動</button>` : ''}
@@ -2097,14 +2134,18 @@ function shopTree(F, tax) {
     else if (rb && !RECIPES[n.id]) how = `<span class="tag t-buy">只能買</span>${F.npcPlan.some(x => x.id === n.id) ? ' <span class="tag t-npc">NPC 比市場便宜</span>' : ''}${srcLine(n.id)}${!F.npcPlan.some(x => x.id === n.id) && !(bmap[n.id] && bmap[n.id].mc && bmap[n.id].mc.cost < Infinity) ? ' <span class="dim">市場買不到，取得方式見下方「買不到、要另外取得」</span>' : ''}`;
     else if (rb && F.npcPlan.some(x => x.id === n.id)) how = `<span class="tag t-npc">NPC 商店 ${npcPrice(n.id)}G</span>${srcLine(n.id)}`;
     else if (rb) how = `<span class="tag t-buy">${isAuto(n.id) ? '市場直接買' : '直接買成品'}</span>${bmap[n.id] && bmap[n.id].mc && bmap[n.id].mc.have >= bmap[n.id].need ? ' <span class="tag t-npc">已買齊</span>' : ''}`;
+    const bm = (n.mode === 'buy' || rb) && bmap[n.id] && bmap[n.id].mc;
+    if (bm && bm.have > 0 && bm.have < bmap[n.id].need) how += ` <span class="tag t-npc">已買 ${bm.have}/${bmap[n.id].need}</span>`;
+    if (bm && bm.short > 0) how += ` <span class="tag t-na">上架不足，還缺 ${bm.short} 個</span>`;
     if (isRoot && isAuto(n.id)) how += ` ${autoTag(n.id)}`;
     if (isRoot && pinfo[n.id] && RECIPES[n.id] && !(F.roots && F.roots.some(r => r.root === n && r.done))) { // 庫存已經夠的不用比較
       const x = pinfo[n.id], A = isAuto(n.id) && AUTO[n.id];
       const cc = A ? (A.craft != null ? A.craft : Infinity) : n.cost, bc = A ? A.mkt : x.cost;
-      if (bc != null) how += `<div class="alts"><span class="dim">比較：</span>${[['0', '用材料自己做', cc], ['1', A ? '直接買' : `直接買成品（${x.q.toUpperCase()}）`, bc]].map(([k, t, v]) => {
+      if (bc != null) how += `<div class="alts pick"><span class="dim">比較：</span>${[['0', '用材料自己做', cc], ['1', A ? '直接買' : `直接買成品（${x.q.toUpperCase()}）`, bc]].map(([k, t, v]) => {
         const best = Math.min(cc, bc), tag = v === best ? ' <span class="tag t-npc">最划算</span>' : ` <span class="dim">貴 ${fmt(v - best)}</span>`;
         return (k === '1') === rb ? `<span class="cmpo on">${t} <b>${fmt(v)}</b>・採用中${tag}</span>` : `<button class="cmpo" data-rbuy="${n.id}:${rbKey(n.id, k === '1')}" title="購物清單改用這個方式">${t} <b>${fmt(v)}</b>${tag}</button>`;
-      }).join('')}</div>`;
+      }).join('')}${S.slim && !rb && x.ls.length ? `<button class="link" data-popen="${n.id}">${S.prodOpen.has(n.id) ? '收起成品上架' : '看成品上架'}</button>` : ''}</div>`;
+      else if (rb && cc < Infinity) how += `<div class="alts pick"><span class="dim">市場上目前沒有成品可買</span><button class="cmpo" data-rbuy="${n.id}:${rbKey(n.id, false)}" title="購物清單改用這個方式">用材料自己做 <b>${fmt(cc)}</b></button></div>`;
       if (!rb) how += `<div class="alts">${x.cost == null ? `<span class="dim">市場上目前沒有 ${x.q.toUpperCase()} 成品</span>` :
         `<span class="dim">成品市場價：每個 ${fmt(x.cost / n.need)}・最低上架 ${fmt(x.ls[0] && x.ls[0].pricePerUnit)}</span>`}
         ${x.ls.length ? `<button class="link" data-popen="${n.id}">${S.prodOpen.has(n.id) ? '收起上架' : '看成品上架'}</button>` : ''}</div>`;
@@ -2115,12 +2156,12 @@ function shopTree(F, tax) {
     const openable = lb && !blockShown.has(n.id), lshown = openable && listShown(n.id, !!adopted);
     const rr = isRoot && F.roots ? F.roots.find(r => r.root === n) : null;
     const stk = typeof invStock !== 'function' || n.mode === 'free' ? '' : rr ? rootStkTag(F, rr) : stockTag(n.id, isRoot ? n.need : null, isRoot);
-    rows += `<tr class="st ${n.mode === 'own' && !rr ? 'st-own' : ''} ${isRoot ? 'st-root' : ''} ${rr ? (rootStkHas(F, rr) ? 'st-has' : '') : isRoot && stk && stockDone(n.id, n.need) ? 'st-has' : ''}">
+    rows += `<tr class="st ${lshown || !openable ? 'open' : ''} ${n.mode === 'own' && !rr ? 'st-own' : ''} ${isRoot ? 'st-root' : ''} ${rr ? (rootStkHas(F, rr) ? 'st-has' : '') : isRoot && stk && stockDone(n.id, n.need) ? 'st-has' : ''}">
       <td style="padding-left:${8 + lv * 22}px">${lv ? '<span class="br">└</span>' : ''}<span class="nm">${ic(n.id)}${name(n.id)}</span>${cpBtn(n.id)}
         <span class="dim">× ${rr && rr.have ? `${rr.want}（庫存扣 ${rr.have}${rr.made ? `，還要 ${rr.made}` : ''}）` : n.need}${own ? `（已有 ${own}${q ? `，還要 ${q}` : ''}）` : ''}</span>${stk}</td>
       <td>${how}</td>
       <td class="n">${fmt(rb && F.npcPlan.some(x => x.id === n.id) ? F.npcPlan.find(x => x.id === n.id).cost : rb && pinfo[n.id] && pinfo[n.id].cost != null ? pinfo[n.id].cost : n.cost)}${isRoot && isAuto(n.id) && !rb && c && c.recipe.a > 1 && c.crafts * c.recipe.a > n.need ? `<div class="dim">整批 ${fmt(c.batch)}（多做 ${c.crafts * c.recipe.a - n.need} 個）</div>` : ''}</td>
-      <td class="n acts">${isRoot || n.mode === 'free' ? '' : ownIn(n.id, n.need)}${openable ? ` <button class="mini2" data-topen="${n.id}" data-open="${lshown ? 1 : 0}">${lshown ? '收起上架' : adopted ? '看上架' : '看市場上架'}</button>` : ''}</td></tr>`;
+      <td class="n acts">${isRoot || n.mode === 'free' ? '' : ownIn(n.id, n.need)}${openable ? ` <button class="mini2" data-topen="${n.id}" data-open="${lshown ? 1 : 0}">${lshown ? (S.slim ? '收起' : '收起上架') : S.slim ? '展開' : adopted ? '看上架' : '看市場上架'}</button>` : ''}</td></tr>`;
     if (isRoot && S.prodOpen.has(n.id) && pinfo[n.id]) {
       const x = pinfo[n.id], t = tax ? 1.05 : 1;
       rows += `<tr><td colspan="4" style="padding-left:30px"><table class="lt"><thead><tr><th>成品上架（${x.q.toUpperCase()}，便宜到貴）</th><th class="n">單價</th><th class="n">數量</th><th class="n">小計${tax ? '（含稅）' : ''}</th></tr></thead><tbody>` +
@@ -2131,7 +2172,7 @@ function shopTree(F, tax) {
     if (rb) { // 直接買成品：只列成品的上架，材料不列
       rows += `<tr><td colspan="4" style="padding-left:30px">${bmap[n.id] && bmap[n.id].mc ? itemBlock(F, bmap[n.id], tax, true) : !RECIPES[n.id] ? srcFull(n.id) : `<span class="err">市場上目前沒有這個品質的成品</span>`}${RECIPES[n.id] ? '<div class="dim" style="margin-top:4px">材料已從購物清單移除；要改回自己做，按上面的「用材料自己做」。</div>' : ''}</td></tr>`;
       // 材料仍然列在下面當參考：可以繼續填庫存、看上架，比較自己做划不划算（貼上的素材不列，避免和清單裡的原料混淆）
-      if (c) {
+      if (c && !S.slim) {
         const x = pinfo[n.id], cheaper = x && x.cost != null && n.cost < x.cost;
         rows += `<tr class="st-alth"><td colspan="4" style="padding-left:30px">${cheaper ? `<span class="pos"><b>用材料自己做現在比較便宜</b>（${fmt(n.cost)}，比直接買省 ${fmt(x.cost - n.cost)}）</span> <button class="mini2" data-rbuy="${n.id}:${rbKey(n.id, false)}">改回自己做</button>　` : ''}<span class="dim">↓ 如果用材料自己做需要的東西（參考用，目前不在購物清單內；可以填「我有」、按「看市場上架」）：</span></td></tr>`;
         c.kids.forEach(k => walk(k, lv + 1, false));
@@ -2165,18 +2206,18 @@ function shopCard(F, tax) {
   const done = b => b.mc.have >= b.need;
   const sel = (v, opts) => opts.map(([k, t]) => `<option value="${k}" ${String(S[v]) === String(k) ? 'selected' : ''}>${t}</option>`).join('');
   const owned = Object.entries(P.own || {});
-  let h = `<div class="card"><h2>購物清單</h2>
-    <div class="row shopset">
+  let h = `<div class="card shopbox"><div class="row" style="justify-content:space-between"><h2>購物清單</h2>${slimBtn()}</div>
+    ${S.slim ? `<details class="setdet" ${S.setOpen ? 'open' : ''}><summary>顯示方式與選項</summary>` : ''}<div class="row shopset">
       <label>檢視方式<select data-set="view">${sel('view', [['tree', '樹狀（照配方）'], ['item', '依素材'], ['world', '依伺服器（跑市場用）']])}</select></label>
       <label>上架預設顯示<select data-set="shopN">${sel('shopN', [['plan', '只看建議購買'], [5, '最便宜 5 筆'], [10, '最便宜 10 筆']])}</select></label>
-      ${S.view === 'tree' ? `<label class="chk"><input type="checkbox" data-set="showList" ${S.showList ? 'checked' : ''}>直接顯示要買的上架</label><label class="chk"><input type="checkbox" data-set="showAlt" ${S.showAlt ? 'checked' : ''}>展開半成品的原料（一路到最底層）</label>` : ''}
+      ${S.view === 'tree' && !S.slim ? `<label class="chk"><input type="checkbox" data-set="showList" ${S.showList ? 'checked' : ''}>直接顯示要買的上架</label><label class="chk"><input type="checkbox" data-set="showAlt" ${S.showAlt ? 'checked' : ''}>展開半成品的原料（一路到最底層）</label>` : ''}
       ${S.view === 'item' ? `<label class="chk"><input type="checkbox" data-set="hideDone" ${S.hideDone ? 'checked' : ''}>隱藏已買齊的素材</label>` : ''}
       ${typeof invHas === 'function' && invHas() && F.roots ? `<label class="chk" title="用「我的庫存」（照庫存分頁勾選的角色、位置與「不算」設定）扣掉已經有的數量；手動填過「我有」的以手動為準"><input type="checkbox" data-set="invDed" ${S.invDed ? 'checked' : ''}>自動扣掉我的庫存</label>` : ''}
       <label class="chk" title="同一項素材能在一台伺服器買齊、而且只貴一點（在設定的比例內，或多花不到 1,000 金）時，就整份改在那台買，不用為了省一點點跑兩台"><input type="checkbox" data-set="fewWorlds" ${S.fewWorlds ? 'checked' : ''}>少跑伺服器</label>
       ${S.fewWorlds ? `<label>貴多少以內可接受<select data-set="fewTol">${sel('fewTol', [[5, '5%'], [10, '10%'], [20, '20%'], [50, '50%'], [1000, '不限（一律一台買齊）']])}</select></label>` : ''}
-    </div>
+    </div>${S.slim ? '</details>' : ''}
     <div class="hint" style="margin-top:8px">${S.view === 'tree' ? '原料或半成品都可以在每一列右邊的<b>「我有」</b>直接填數量（或按「全有」）。' : '勾選＝已買；找不到的上架按「沒看到」會改推薦下一筆。'}<details class="why"><summary>ⓘ 怎麼算的</summary>${S.view === 'tree' ? '樹狀圖照配方顯示每一層的花費與取得方式；有了半成品就會少做、下層原料自動減少。<b>半成品會把「市場買／商店買／用原料自己做」並排比較</b>並標出最划算的（自己做的成本已扣掉你有的原料），點另一個選項就能切換；半成品和原料兩邊的上架都可以展開來看。' : '市場上架必須整筆買：「要付」是實際付出的錢，「用量成本」只算用到的數量。'}${tax ? '市場金額含 5% 稅。' : ''}⧉＝複製道具名稱，可以直接貼到遊戲的市場板搜尋。</details></div>
-    ${prodBuyBanner(F, tax)}
+    ${S.slim && S.view === 'tree' ? '' : prodBuyBanner(F, tax)}
     ${ownPanel(F)}`;
 
   if (S.view === 'tree') h += shopTree(F, tax);
@@ -2382,7 +2423,7 @@ function ago(t) {
 </script>
 <script>
 // ================= 市場趨勢分頁 =================
-const MK = { rows: null, view: 'score', sort: null, shown: 50, filt: '', pRoute: 'buy', pSort: 'safe', pPos: true, pStable: true, pVol: 0, pMax: 0 };
+const MK = { rows: null, view: 'score', sort: null, shown: 50, filt: '', pRoute: 'buy', pSort: 'safe', pPos: true, pStable: true, pVol: 0, pMax: 0, batch: LS.get('ffcc:mktBatch', 0) };
 // ----- 最好賺：現在買材料做成品的價差 -----
 async function fetchMatMarket(rows, scope) {
   const ids = new Set();
@@ -2398,7 +2439,7 @@ function calcProfits() {
   const ctx = { matQ: 'any', route: MK.pRoute, npc: true, crystal: true, tax: true, canMake: MK.mine ? canMake : null };
   try {
     MK.rows.forEach(r => {
-      r.profit = null; if (!r.craft || (MK.mine && !canCraft(r.id))) return;
+      r.profit = r.drop = null; if (!r.craft || (MK.mine && !canCraft(r.id))) return;
       const y = (MK.mine ? myRecipe(r.id) : RECIPES[r.id][0]).a;
       const root = solve(r.id, y, ctx, new Set(), true);
       if (!(root.cost < Infinity)) return;
@@ -2406,7 +2447,7 @@ function calcProfits() {
       r.sellM = r.m7; r.sellL = r.minL ? Math.max(1, r.minL - 1) : null;
       r.sell = r.sellL != null ? Math.min(r.sellM, r.sellL) : r.sellM; // 保守：行情與跟價取低
       r.profit = sellNet(r.sell) - r.cost; r.margin = r.cost > 0 ? r.profit / r.cost * 100 : null;
-      r.pday = r.profit * r.vol;
+      r.pday = r.profit * r.vol; r.drop = r.profit > 0 ? r.profit / sellNet(r.sell) * 100 : null; // 售價跌超過這個百分比就賠
       r.sl = pSell(r); r.psafe = r.profit > 0 ? r.profit * r.sl.f : r.profit;
       r.plot = r.lot != null ? r.profit * r.lot : null; // 一筆典型成交能賺多少
       r.steps = root.o.craft.kids.filter(k => k.mode === 'craft').length;
@@ -2415,10 +2456,50 @@ function calcProfits() {
 }
 // 好賣程度：假設一次做 P_BATCH 個，連同市場上已在賣的量，照日銷量要幾天賣完；超過 P_OK_DAYS 天、或每天賣不到 1 個的打折
 const P_BATCH = 5, P_OK_DAYS = 3;
+// 有設定雇員所在伺服器時，賣完天數改看那個伺服器的銷量與在售量（雇員只能在自己的伺服器上架）
+const mkBatch = r => (r.craft && MK.batch) || P_BATCH; // 不能製作的東西不套用「打算做幾個」
 function pSell(r) {
-  const days = r.vol > 0 ? ((r.units || 0) + P_BATCH) / r.vol : Infinity, hard = r.vol < 1;
-  return { days, hard, f: hard ? 0 : Math.min(1, r.vol / P_BATCH) * Math.min(1, P_OK_DAYS / days) };
+  const home = r.hv != null, v = home ? r.hv : r.vol, u = home ? r.hu : r.units;
+  const days = v > 0 ? ((u || 0) + mkBatch(r)) / v : Infinity, hard = r.vol < 1;
+  return { days, hard, home, f: hard ? 0 : Math.min(1, r.vol / P_BATCH) * Math.min(1, P_OK_DAYS / days) };
 }
+// 讀取雇員所在伺服器的在售量，算出每項在那裡的日均量 hv、在售 hu；沒設定伺服器就清空
+async function loadHome(rows) {
+  const w = S.sellCfg.world, sc = MK.scope, isDC = sc === $('#scope').options[0].value, ids = rows.map(r => r.id);
+  let m = {}, h = null;
+  if (w) {
+    // 查整個 DC 的成交紀錄才有伺服器名稱；掃描範圍是別的單一伺服器時，另外查雇員伺服器的成交
+    [m, h] = await Promise.all([UC.get('mkt', w, ids, { soft: true }).then(x => x.d), !isDC && sc !== w ? UC.hist(ids, w, 7, { soft: true }).then(x => x.d) : null]);
+  }
+  if (w !== S.sellCfg.world || rows !== MK.rows) return false; // 等待期間又改了設定或重新掃描
+  let miss = 0;
+  rows.forEach(r => {
+    const x = m[r.id]; r.hv = r.hu = null; if (!w) return;
+    if (!(r.id in m) || (h && !(r.id in h))) { miss++; return; }
+    r.hv = isDC ? (r.byW[w] || 0) / 7 : sc === w ? r.vol : h[r.id].filter(e => !!e.hq === (r.qq === 'hq')).reduce((t, e) => t + e.quantity, 0) / 7;
+    r.hu = !x ? 0 : ITEMS[r.id][2] ? (x.listings || []).reduce((t, l) => t + (!!l.hq === (r.qq === 'hq') ? l.quantity : 0), 0) : x.unitsForSale || 0;
+  });
+  MK.homeW = w; MK.homeMiss = miss; return true;
+}
+const mktRecalc = () => { calcProfits(); scoreRows(MK.rows); renderMkt(); MK.rate = S.sellRate; };
+// 雇員伺服器、城市或稅率改變時重算
+onRefresh('mkt', async () => {
+  if (!MK.rows || !MK.meta || (MK.homeW === S.sellCfg.world && MK.rate === S.sellRate)) return;
+  if (MK.homeW === S.sellCfg.world || await loadHome(MK.rows)) mktRecalc();
+});
+// 做一批的提示：建議數量（自己伺服器 3 天賣得完的量，先扣掉現有的貨）；有填「打算一次做幾個」時加上投入與賣完可賺
+function batchNote(r) {
+  const out = [];
+  if (r.hv != null && r.profit > 0) {
+    const n = Math.floor(r.hv * P_OK_DAYS - r.hu);
+    out.push(!(r.hv > 0) ? '你的伺服器近 7 天沒人買' : n >= 1 ? `建議一次最多約 ${fmt(n)} 個` : r.hu / r.hv < P_OK_DAYS && r.hv * P_OK_DAYS < 1 ? '你的伺服器 3 天賣不到 1 個' : `你的伺服器現有的貨就要賣約 ${fmt(Math.max(1, Math.round(r.hu / r.hv)))} 天，先別急著做`);
+  }
+  if (MK.batch) out.push(`<span title="以目前最低價估算，大量買材料通常會更貴">做 ${MK.batch.toLocaleString()} 個：至少投入 ${fmt(r.cost * MK.batch)}，賣完約${r.profit >= 0 ? '賺' : '賠'} ${fmt(Math.abs(r.profit) * MK.batch)}</span>`);
+  return out.length ? `<div class="dim" style="font-size:11px">${out.join('・')}</div>` : '';
+}
+const homeCell = r => r.hv == null ? '' : `<div class="dim">${esc(MK.homeW)}：日均 ${r.hv < 10 ? r.hv.toFixed(1) : fmt(r.hv)}・在售 ${r.hu.toLocaleString()}</div>`;
+const batchInput = () => `<label>打算一次做幾個<input id="mBatch" type="number" min="0" value="${MK.batch || ''}" placeholder="${P_BATCH}" style="width:90px"></label>`;
+const homeHint = () => S.sellCfg.world ? (MK.homeMiss ? `<div class="hint neg">讀不到${esc(MK.homeW)}的部分資料，有 ${MK.homeMiss} 項改用掃描範圍的銷量估，會比較樂觀；請稍後重新掃描。</div>` : '') : '<div class="hint neg">還沒選雇員所在的伺服器，賣完天數只能用整個 DC 估，會太樂觀。到右上角 ⚙ 設定的「賣出：雇員在」選好就會重算。</div>';
 const pTag = r => { const s = r.sl; if (!s) return ''; return s.hard ? '<div class="neg" style="font-size:11px">很難賣</div>' : s.days <= P_OK_DAYS ? '<div class="pos" style="font-size:11px">好賣</div>' : s.days <= 7 ? `<div class="dim" style="font-size:11px">約 ${Math.ceil(s.days)} 天賣完</div>` : `<div class="neg" style="font-size:11px">${s.days === Infinity ? '很久才賣得完' : `約 ${Math.ceil(s.days)} 天才賣得完`}</div>`; };
 const PSORT = { safe: ['好賣的利潤（賣不動的打折）', (a, b) => b.psafe - a.psafe || b.profit - a.profit], profit: ['每個利潤', (a, b) => b.profit - a.profit], plot: ['每筆成交可賺（考慮大量購買）', (a, b) => (b.plot ?? -1e12) - (a.plot ?? -1e12)], margin: ['利潤率', (a, b) => b.margin - a.margin], pday: ['市場每日利潤空間', (a, b) => b.pday - a.pday] };
 function renderProfit(rows) {
@@ -2434,22 +2515,22 @@ function renderProfit(rows) {
       <label class="chk"><input type="checkbox" id="pStable" ${MK.pStable ? 'checked' : ''}>只看穩定有成交（14 天內 ≥10 天）</label>
       <label>每天至少賣出<select id="pVol">${[[0, '不限'], [5, '5 個'], [20, '20 個'], [50, '50 個'], [100, '100 個']].map(([v, t]) => `<option value="${v}" ${+MK.pVol === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       <label>每個成本最多<select id="pMax">${[[0, '不限'], [2000, '2,000'], [10000, '1 萬'], [50000, '5 萬']].map(([v, t]) => `<option value="${v}" ${+MK.pMax === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-      <span class="dim">共 ${n} 項</span></div>
+      ${batchInput()}<span class="dim">共 ${n} 項</span></div>
     <div class="row" style="margin-bottom:8px;gap:6px"><span class="dim">快速分類：</span><button class="mini2 ${!MK.filt ? 'on' : ''}" data-pcat="">全部</button>${topCats.map(c => `<button class="mini2 ${MK.filt === c ? 'on' : ''}" data-pcat="${esc(c)}">${esc(c)}（${cats[c]}）</button>`).join('')}</div>
-    <div class="tscroll"><table class="mt"><thead><tr><th>#</th><th>成品</th><th class="n">每個材料成本</th><th class="n">行情售價</th><th class="n">跟價售價</th><th class="n">每個利潤</th><th class="n">利潤率</th><th class="n">每筆購買量</th><th class="n">每筆可賺</th><th class="n">日均量</th><th class="n">市場每日利潤空間</th><th class="n">成交天數</th><th class="n">可賣天數</th><th></th></tr></thead><tbody>` +
+    <div class="tscroll"><table class="mt vp ps-${MK.pSort}"><thead><tr><th>#</th><th>成品</th><th class="n">每個材料成本</th><th class="n">行情售價</th><th class="n">${S.slim ? '售價' : '跟價售價'}</th><th class="n">每個利潤</th><th class="n">利潤率</th><th class="n">每筆購買量</th><th class="n">每筆可賺</th><th class="n">日均量</th><th class="n">市場每日利潤空間</th><th class="n">成交天數</th><th class="n">可賣天數</th><th></th></tr></thead><tbody>` +
     rows.map((r, i) => `<tr><td class="dim">${i + 1}</td>
       <td><span class="nm">${ic(r.id)}${esc(r.name)}</span>${cpBtn(r.id)} ${ITEMS[r.id][2] ? `<span class="tag t-hq">${r.qq.toUpperCase()}</span> ` : ''}<span class="dim">${esc(r.cat)}・${MK.mine && myRecipe(r.id) ? recipeTag(myRecipe(r.id)) : RECIPES[r.id].map(x => `${x.j} Lv${x.l}`).join('／')}${RECIPES[r.id][0].a > 1 ? `・一次 ${RECIPES[r.id][0].a} 個` : ''}${r.steps ? `・含 ${r.steps} 種半成品自己做` : ''}</span>
-        <div class="mtags">${r.tags.filter(t => ['每天有人買', '習慣大量買', '上漲中', '貨少', '熱門', '貨太多', '上架價遠低於行情'].includes(t[0])).map(([t, c]) => `<span class="tag ${c}">${t}</span>`).join('')}</div></td>
-      <td class="n">${fmt(r.cost)}</td><td class="n">${fmt(r.sellM)}</td><td class="n">${fmt(r.sellL)}</td>
-      <td class="n"><b class="${r.profit > 0 ? 'pos' : 'neg'}">${r.profit > 0 ? '+' : ''}${fmt(r.profit)}</b></td><td class="n">${pc(r.margin)}</td>
+        <div class="mtags">${r.tags.filter(t => ['每天有人買', '習慣大量買', '上漲中', '貨少', '熱門', '貨太多', '上架價遠低於行情', '你的伺服器賣得慢', '利潤薄，小跌就賠'].includes(t[0])).map(([t, c]) => `<span class="tag ${c}">${t}</span>`).join('')}</div>${batchNote(r)}</td>
+      <td class="n">${fmt(r.cost)}</td><td class="n">${fmt(r.sellM)}</td><td class="n">${fmt(S.slim ? r.sell : r.sellL)}</td>
+      <td class="n"><b class="${r.profit > 0 ? 'pos' : 'neg'}">${r.profit > 0 ? '+' : ''}${fmt(r.profit)}</b>${r.drop == null ? '' : `<div class="dim">${r.drop < 1 ? '跌不到 1%' : `跌 ${Math.floor(r.drop)}%`} 就賠</div>`}</td><td class="n">${pc(r.margin)}</td>
       <td class="n">${r.lot == null ? '—' : r.lot.toLocaleString()}<div class="dim">大單 ${r.big == null ? '—' : Math.round(r.big * 100) + '%'}</div></td>
       <td class="n">${r.plot == null ? '—' : `<span class="${r.plot >= 0 ? 'pos' : 'neg'}">${r.plot >= 0 ? '+' : ''}${fmt(r.plot)}</span>`}</td>
       <td class="n">${r.vol < 10 ? r.vol.toFixed(1) : fmt(r.vol)}</td><td class="n">${fmt(r.pday)}</td>
-      <td class="n">${r.days}/14</td><td class="n">${r.stock == null ? '—' : r.stock < 10 ? r.stock.toFixed(1) : fmt(r.stock)}${pTag(r)}</td>
+      <td class="n">${r.days}/14</td><td class="n">${r.stock == null ? '—' : r.stock < 10 ? r.stock.toFixed(1) : fmt(r.stock)}${r.hv == null ? '' : `<div class="dim" style="font-size:11px">${esc(MK.meta.scope)}整體</div>`}${pTag(r)}${homeCell(r)}</td>
       <td class="n"><button class="link" data-calc="${r.id}">看明細</button><br><button class="link" data-add="${r.id}">＋ 購物清單</button></td></tr>`).join('') +
     `</tbody></table></div>
     ${n > MK.shown ? `<div style="margin-top:10px;text-align:center"><button id="mMore">顯示更多（還有 ${n - MK.shown} 項）</button></div>` : ''}
-    <div class="note">每個利潤＝售價 − 用現在市價買材料做出來的成本；每天賣不到 1 個的算「很難賣」，排到最後。<details class="why"><summary>ⓘ 怎麼算的</summary>每個材料成本＝用現在的市場上架價買材料（含 5% 稅、水晶計入、可用 NPC 商店），一次產出多個的已除以產量。售價取「近 7 天成交行情」與「目前最低上架 −1」中較低者（保守估計）。市場每日利潤空間＝每個利潤 × 日均量，代表這個市場整體能賺多少，你實際能分到多少要看競爭。「好賣的利潤」＝每個利潤 ×（日均量 ÷ ${P_BATCH}，最多 1）×（${P_OK_DAYS} ÷ 賣完天數，最多 1），賣完天數＝（市場上已在賣的數量 ＋ 你做的 ${P_BATCH} 個）÷ 日均量；每天賣不到 1 個的算「很難賣」，排到最後。HQ 成品假設你做得出 HQ。</details></div>`;
+    <div class="note">每個利潤＝售價 − 用現在市價買材料做出來的成本；每天賣不到 1 個的算「很難賣」，排到最後。<details class="why"><summary>ⓘ 怎麼算的</summary>每個材料成本＝用現在的市場上架價買材料（含 5% 稅、水晶計入、可用 NPC 商店），一次產出多個的已除以產量。售價取「近 7 天成交行情」與「目前最低上架 −1」中較低者（保守估計）。市場每日利潤空間＝每個利潤 × 日均量，代表這個市場整體能賺多少，你實際能分到多少要看競爭。「好賣的利潤」＝每個利潤 ×（日均量 ÷ ${P_BATCH}，最多 1）×（${P_OK_DAYS} ÷ 賣完天數，最多 1），賣完天數＝（市場上已在賣的數量 ＋ 你打算做的 ${(MK.batch || P_BATCH).toLocaleString()} 個）÷ 日均量，有選雇員所在伺服器時只看那個伺服器；每天賣不到 1 個的算「很難賣」，排到最後。HQ 成品假設你做得出 HQ。</details></div>`;
 }
 
 // ----- 我的製作職業：只找現在做得出來的成品 -----
@@ -2627,9 +2708,10 @@ async function scan() {
     // 第 2 步：成交紀錄 + 目前上架
     const H = (await UC.hist(list, scope, 14, { soft: true, onProgress: (d, n) => progress(`第 2 步：分析 ${list.length} 個物品的近 14 天成交紀錄…（${d}/${n}）`, 0.5 + d / n * 0.4) })).d;
     const Mk = (await UC.get('mkt', scope, list, { soft: true, onProgress: (d, n) => progress(`第 3 步：讀取目前上架量…（${d}/${n}）`, 0.9 + d / n * 0.1) })).d;
-    MK.rows = analyse(list, H, Mk, q);
+    MK.scope = scope; MK.rows = analyse(list, H, Mk, q);
     MK.M = MK.rows.some(r => r.craft) ? await fetchMatMarket(MK.rows, scope) : null;
-    calcProfits(); scoreRows(MK.rows);
+    progress('第 5 步：讀取你伺服器的上架量…', 0.99); while (!(await loadHome(MK.rows)));
+    calcProfits(); scoreRows(MK.rows); MK.rate = S.sellRate;
     MK.meta = { scope, range: $('#mRange').selectedOptions[0].textContent.replace(/^──\s*/, ''), q, n: ids.length, cand: cand.length, at: new Date() };
     MK.shown = 50; MK.sort = null;
     progress(`完成：${ids.length.toLocaleString()} 個物品中有 ${cand.length.toLocaleString()} 個符合條件，深入分析 ${list.length} 個（${MK.meta.at.toLocaleTimeString('zh-TW')}・${UC.net - net0 ? `查了 ${UC.net - net0} 次 API，其餘用 15 分鐘內的快取` : '全部使用 15 分鐘內的快取'}）`);
@@ -2651,7 +2733,7 @@ function analyse(list, H, Mk, q) {
     }
     const es = (H[id] || []).filter(e => qq === 'hq' ? e.hq : !e.hq);
     const day = e => Math.floor((now - e.timestamp) / 86400);
-    const dq = new Array(14).fill(0), w1 = [], w7 = [], w14 = [], buyers = {};
+    const dq = new Array(14).fill(0), w1 = [], w7 = [], w14 = [], buyers = {}, byW = {};
     let q7 = 0, g7 = 0, big7 = 0, n1 = 0, q1 = 0, n3 = 0; const lots7 = [];
     es.forEach(e => {
       const d = day(e); if (d < 0 || d > 13) return;
@@ -2659,7 +2741,7 @@ function analyse(list, H, Mk, q) {
       const pq = [e.pricePerUnit, e.quantity];
       if (d < 1) { w1.push(pq); n1++; q1 += e.quantity; }
       if (d < 3) n3++;
-      if (d < 7) { w7.push(pq); lots7.push(e.quantity); if (e.quantity >= 10) big7 += e.quantity; q7 += e.quantity; g7 += e.quantity * e.pricePerUnit; buyers[e.buyerName] = (buyers[e.buyerName] || 0) + e.quantity; }
+      if (d < 7) { if (e.worldName) byW[e.worldName] = (byW[e.worldName] || 0) + e.quantity; w7.push(pq); lots7.push(e.quantity); if (e.quantity >= 10) big7 += e.quantity; q7 += e.quantity; g7 += e.quantity * e.pricePerUnit; buyers[e.buyerName] = (buyers[e.buyerName] || 0) + e.quantity; }
       else w14.push(pq);
     });
     const m1 = w1.length >= 2 ? med(w1) : null, m7 = med(w7), m14 = w14.length >= 5 ? med(w14) : null;
@@ -2671,7 +2753,7 @@ function analyse(list, H, Mk, q) {
     const units = m.unitsForSale;
     return {
       id, name: name(id), m1, m7, m14, ch: m7 && m14 && w7.length >= 3 ? (m7 - m14) / m14 * 100 : null, mom: m1 && m7 ? (m1 - m7) / m7 * 100 : null,
-      days, vol, turn, buyers: bl.length, top: q7 ? (bl[0] || 0) / q7 : 0,
+      days, vol, turn, byW, buyers: bl.length, top: q7 ? (bl[0] || 0) / q7 : 0,
       n1, q1, n3, hot: n3 / 3,
       lot: lots7.length ? lots7.slice().sort((a, b) => a - b)[lots7.length >> 1] : null, lotAvg: lots7.length ? q7 / lots7.length : null, big: q7 ? big7 / q7 : null, n7: lots7.length,
       units, stock: units != null && vol > 0 ? units / vol : null,
@@ -2700,8 +2782,15 @@ function scoreRows(rows) {
     let sProfit = 0;
     if (r.profit != null && r.profit > 0) sProfit = cl(r.margin, 0, 100) / 100 * 10 + pPday(r.pday) * 10 + pPlot(r.plot) * 5;
     r.sProfit = sProfit;
-    r.score = Math.round(sStab + sTrend + sMom + sSup + sTurn + sBuy + sBulk + sProfit);
+    // 風險扣分（最多 25）：自己伺服器賣完要超過 3 天，到 14 天扣滿 15；售價跌不到 20% 就賠，利潤越薄扣越多，最多 10
+    const sl = pSell(r);
+    const kSlow = sl.home ? cl((sl.days - P_OK_DAYS) / (14 - P_OK_DAYS), 0, 1) * 15 : 0;
+    const kThin = r.profit != null && r.profit <= 0 ? 10 : r.drop == null ? 0 : cl((20 - r.drop) / 20, 0, 1) * 10;
+    r.risk = kSlow + kThin;
+    r.score = Math.max(0, Math.round(sStab + sTrend + sMom + sSup + sTurn + sBuy + sBulk + sProfit - r.risk));
     r.tags = [];
+    if (sl.home && sl.days > 7) r.tags.push(['你的伺服器賣得慢', 't-na']);
+    if (r.drop != null && r.drop < 10) r.tags.push(['利潤薄，小跌就賠', 't-na']);
     if (r.profit != null && r.profit > 0 && r.margin >= 30) r.tags.push([`做來賣賺 ${Math.round(r.margin)}%`, 't-npc']);
     if (r.profit != null && r.profit <= 0) r.tags.push(['做來賣會虧', 't-na']);
     if (r.days === 14) r.tags.push(['每天有人買', 't-npc']);
@@ -2713,12 +2802,15 @@ function scoreRows(rows) {
     if (r.top >= 0.3 && r.buyers >= 3) r.tags.push(['有人集中收購', 't-hq']);
     if (r.gap != null && r.gap < -30) r.tags.push(['上架價遠低於行情', 't-free']);
     if (r.stock != null && r.stock > 7) r.tags.push(['貨太多', 't-free']);
+    // 警示排前面；正面標籤在精簡顯示時超過 3 個就收起
+    const good = t => /^(每天有人買|習慣大量買|熱門|做來賣賺)/.test(t[0]);
+    r.tags = r.tags.filter(t => !good(t)).concat(r.tags.filter(good).map(t => [t[0], t[1] + ' tg-pos']));
   });
 }
 
 const VIEWS = {
   profit: { t: '最好賺（買材料做來賣）', d: '用現在的材料價格算出每個成品的成本，對比成品售價，找出價差最大的；只列可合成的物品，範圍選「只看可合成的物品」能找到最多；填了「我的製作職業」後，按「用我的職業找最賺的」只算你現在做得出來的', f: r => r.profit != null, s: (a, b) => b.profit - a.profit },
-  score: { t: '綜合推薦', d: '綜合「買材料做來賣的利潤」、成交穩定度、漲幅、貨量、成交額、大量購買習慣排序，最適合「不知道要做什麼來賣」時看；利潤用「最好賺」頁的材料取得方式計算，非合成品沒有利潤分', f: r => true, s: (a, b) => b.score - a.score },
+  score: { t: '綜合推薦', d: '綜合「買材料做來賣的利潤」、成交穩定度、漲幅、貨量、成交額、大量購買習慣排序，最適合「不知道要做什麼來賣」時看；利潤用「最好賺」頁的材料取得方式計算，非合成品沒有利潤分；你的伺服器賣得慢、利潤太薄或會虧錢的會扣風險分', f: r => true, s: (a, b) => b.score - a.score },
   up: { t: '漲最多', d: '近 7 天比前 7 天漲最多（至少 7 天有成交，避免冷門物品一筆亂價）', f: r => r.ch != null && r.days >= 7, s: (a, b) => b.ch - a.ch },
   stable: { t: '最穩定賣出', d: '近 14 天至少 13 天有成交，依每天成交金額排序：上架後最容易賣掉', f: r => r.days >= 13, s: (a, b) => b.turn - a.turn },
   bulk: { t: '大量收購市場', d: '玩家習慣一次買很多（每筆成交量中位數高），同樣利潤下一次就能賣掉一大批，出貨速度快；只列 14 天內至少 10 天有成交的', f: r => r.lot != null && r.days >= 10 && r.lot >= 5, s: (a, b) => b.lot * (b.m7 || 0) - a.lot * (a.m7 || 0) },
@@ -2747,12 +2839,12 @@ function renderMkt() {
   setHTMLKeep($('#mOut'), `<div class="card">
     <h2>分析結果 <span class="dim">${esc(meta.range)}・${esc(meta.scope)}・${meta.q === 'any' ? '品質自動' : '只看 ' + meta.q.toUpperCase()}・${meta.at.toLocaleTimeString('zh-TW')}</span></h2>
     <div class="seg" id="mViews" style="margin:8px 0">${Object.entries(VIEWS).map(([k, v]) => `<button data-v="${k}" class="${k === MK.view ? 'on' : ''}">${v.t}</button>`).join('')}</div>
-    <div style="margin:4px 0 8px"><button class="mini2" id="mWatch">🔔 把這個排行前 20 名加入提醒（比行情低 25% 就通知）</button></div>
-    <div class="hint">${V.d}${MK.view === 'profit' ? '' : '。點欄位標題可改排序'}${MK.sort ? `（目前依「${COLS.find(c => c[0] === MK.sort)[1]}」，<button class="link" id="mUnsort">恢復預設</button>）` : ''}。</div>
+    <div style="margin:4px 0 8px"><button class="mini2" id="mWatch">🔔 把這個排行前 20 名加入提醒（比行情低 25% 就通知）</button> ${slimBtn()}</div>
+    <div class="hint">${V.d}${MK.view === 'profit' ? '' : '。點欄位標題可改排序'}${MK.sort ? `（目前依「${COLS.find(c => c[0] === MK.sort)[1]}」，<button class="link" id="mUnsort">恢復預設</button>）` : ''}。</div>${homeHint()}
     ${MK.view === 'profit' ? `<div class="row" style="margin-bottom:8px"><label>篩選名稱或分類<input id="mFilt" value="${esc(MK.filt)}" placeholder="例：食品、藥" style="width:180px"></label>${mineChk}</div>` + renderProfit(all) + '</div>' : ''}
     ${MK.view === 'profit' ? '<!--' : ''}<div class="row" style="margin-bottom:8px"><label>篩選名稱或分類<input id="mFilt" value="${esc(MK.filt)}" placeholder="例：食品、藥" style="width:180px"></label>
-      <label class="chk"><input type="checkbox" id="mCraft" ${MK.onlyCraft ? 'checked' : ''}>只看可合成的</label>${mineChk}<span class="dim">共 ${n} 項</span></div>
-    <div class="tscroll"><table class="mt"><thead><tr><th>#</th>${COLS.map(([k, t, s]) => `<th class="${k === 'name' ? '' : 'n'} ${s ? 'sortable' : ''} ${MK.sort === k ? 'sorted' : ''}" data-sort="${s ? k : ''}">${t}</th>`).join('')}<th></th></tr></thead><tbody>` +
+      <label class="chk"><input type="checkbox" id="mCraft" ${MK.onlyCraft ? 'checked' : ''}>只看可合成的</label>${mineChk}${MK.view === 'profit' ? '' : batchInput()}<span class="dim">共 ${n} 項</span></div>
+    <div class="tscroll"><table class="mt vs k-${MK.view}"><thead><tr><th>#</th>${COLS.map(([k, t, s]) => `<th class="${k === 'name' ? '' : 'n'} ${s ? 'sortable' : ''} ${MK.sort === k ? 'sorted' : ''}" data-sort="${s ? k : ''}">${t}</th>`).join('')}<th></th></tr></thead><tbody>` +
     rows.map((r, i) => `<tr>
       <td class="dim">${i + 1}</td>
       <td><span class="nm">${ic(r.id)}${esc(r.name)}</span>${cpBtn(r.id)} ${MK.meta.q === 'any' && ITEMS[r.id][2] ? `<span class="tag t-hq">${r.qq.toUpperCase()}</span> ` : ''}<span class="dim">${esc(r.cat)}</span><div class="mtags">${r.tags.map(([t, c]) => `<span class="tag ${c}">${t}</span>`).join('')}</div></td>
@@ -2761,11 +2853,11 @@ function renderMkt() {
       <td class="n">${r.vol < 10 ? r.vol.toFixed(1) : fmt(r.vol)}</td><td class="n">${fmt(r.turn)}</td>
       <td class="n">${r.days}/14</td><td class="n">${r.n1} 筆<div class="dim">${r.q1.toLocaleString()} 個・3 天 ${r.n3} 筆</div></td><td class="n">${r.buyers}${r.top >= 0.3 ? `<div class="dim">最大 ${Math.round(r.top * 100)}%</div>` : ''}</td>
       <td class="n">${r.lot == null ? '—' : r.lot.toLocaleString()}<div class="dim">平均 ${r.lotAvg == null ? '—' : r.lotAvg < 10 ? r.lotAvg.toFixed(1) : fmt(r.lotAvg)}・大單 ${r.big == null ? '—' : Math.round(r.big * 100) + '%'}</div></td>
-      <td class="n">${r.stock == null ? '—' : r.stock < 10 ? r.stock.toFixed(1) : fmt(r.stock)}<div class="dim">在售 ${r.units == null ? '—' : r.units.toLocaleString()}</div></td>
+      <td class="n">${r.stock == null ? '—' : r.stock < 10 ? r.stock.toFixed(1) : fmt(r.stock)}<div class="dim">在售 ${r.units == null ? '—' : r.units.toLocaleString()}</div>${homeCell(r)}</td>
       <td class="n">${pc(r.gap)}<div class="dim">最低 ${fmt(r.minL)}</div></td>
       <td class="n">${r.profit == null ? '<span class="dim">—</span>' : `<span class="${r.profit > 0 ? 'pos' : 'neg'}">${r.profit > 0 ? '+' : ''}${fmt(r.profit)}</span><div class="dim">成本 ${fmt(r.cost)}・${r.margin == null ? '' : Math.round(r.margin) + '%'}</div>`}</td>
       <td class="n">${r.pday == null ? '<span class="dim">—</span>' : fmt(r.pday)}${r.plot != null ? `<div class="dim">每筆 ${fmt(r.plot)}</div>` : ''}</td>
-      <td class="n"><b>${r.score}</b>${r.sProfit ? `<div class="dim">利潤 ${Math.round(r.sProfit)}</div>` : ''}</td>
+      <td class="n"><b>${r.score}</b>${r.sProfit ? `<div class="dim">利潤 ${Math.round(r.sProfit)}</div>` : ''}${r.risk >= 0.5 ? `<div class="neg" style="font-size:11px">風險 −${Math.round(r.risk)}</div>` : ''}</td>
       <td class="n">${r.craft ? `<button class="link" data-calc="${r.id}">算成本</button><br><button class="link" data-add="${r.id}">＋ 購物清單</button>` : ''}<br><button class="link" data-alertadd="${r.id}">🔔 提醒</button></td></tr>`).join('') +
     `</tbody></table></div>
     ${n > MK.shown ? `<div style="margin-top:10px;text-align:center"><button id="mMore">顯示更多（還有 ${n - MK.shown} 項）</button></div>` : ''}
@@ -2789,6 +2881,7 @@ $('#mOut').addEventListener('change', e => {
   if (t.id === 'mCraft') { MK.onlyCraft = t.checked; renderMkt(); }
   else if (t.id === 'mMine') { MK.mine = t.checked; calcProfits(); scoreRows(MK.rows); renderMkt(); }
   else if (t.id === 'pRoute') { MK.pRoute = t.value; calcProfits(); scoreRows(MK.rows); renderMkt(); }
+  else if (t.id === 'mBatch') { MK.batch = Math.max(0, Math.min(99999, Math.round(+t.value) || 0)); LS.set('ffcc:mktBatch', MK.batch); afterTap(mktRecalc); }
   else if (t.id === 'pSort') { MK.pSort = t.value; renderMkt(); }
   else if (t.id === 'pPos') { MK.pPos = t.checked; renderMkt(); }
   else if (t.id === 'pStable') { MK.pStable = t.checked; renderMkt(); }
@@ -3060,7 +3153,7 @@ function sellOutCard(F, spent) {
 }
 // ---------- 採買模式：依伺服器分組的精簡清單，大勾選框 ----------
 function runToggle() {
-  return `<div class="row" style="margin:0 0 10px"><button class="mini2 ${B.run ? 'on' : ''}" data-brun="1">${B.run ? '✓ 採買模式' : '採買模式'}</button>${B.run ? '<button class="mini2" data-bnext="1">複製下一個</button><span class="dim">精簡顯示，依伺服器分組；買到就勾</span>' : '<span class="dim">到市場採買時切換，畫面比較精簡，手機好按</span>'}</div>`;
+  return `<div class="row" style="margin:0 0 10px"><button class="mini2 ${B.run ? 'on' : ''}" data-brun="1">${B.run ? '✓ 採買模式' : '採買模式'}</button>${B.run ? '<button class="mini2" data-bnext="1">複製下一個</button><span class="dim">精簡顯示，依伺服器分組；買到就勾</span>' : '<span class="dim runhint">到市場採買時切換，畫面比較精簡，手機好按</span>'}</div>`;
 }
 function runCard(F, tax) {
   const t = tax ? 1.05 : 1, byW = {}, push = (w, r) => (byW[w || '（手動記錄）'] || (byW[w || '（手動記錄）'] = [])).push(r);
@@ -3516,12 +3609,12 @@ function renderBatch() {
   let h = `<div class="card summary">
     <h2>${esc(L().name)}　<span class="dim">${rootSum(F)}・${esc(B.scope || '')}</span></h2>
     <div class="grid">
-      <div class="box"><div class="k">材料成本（只算用到的量）</div><div class="v">${fmt(F.cost)}</div><div class="d">${F.roots.some(r => r.short) ? '<span class="neg">有材料買不到</span>' : '依目前設定的路線'}</div></div>
-      <div class="box"><div class="k">還要付（整筆購買）</div><div class="v">${fmt(F.pay)}</div><div class="d">已花 ${fmt(spent)}<div class="bar"><i style="width:${pBuy}%"></i></div></div></div>
-      <div class="box"><div class="k">預估收入（最低上架 −1，亂價改用成交均價）</div><div class="v">${fmt(income)}</div><div class="d">理想利潤 <b class="${iprofit >= 0 ? 'pos' : 'neg'}">${iprofit >= 0 ? '+' : ''}${fmt(iprofit)}</b>・實際利潤 <b class="${profit >= 0 ? 'pos' : 'neg'}">${profit >= 0 ? '+' : ''}${fmt(profit)}</b>${hasBuy || SD.n ? '' : '<br><span class="dim">還沒有已買紀錄，實際＝理想</span>'}${SD.n ? `<br>已賣 ${SD.n} 個・實收 ${fmt(SD.inc)}・扣掉實際花費後 <b class="${SD.act >= 0 ? 'pos' : 'neg'}">${SD.act >= 0 ? '+' : ''}${fmt(SD.act)}</b>` : ''}</div></div>
+      <div class="box"><div class="k">材料成本${S.slim ? '' : '（只算用到的量）'}</div><div class="v">${fmt(F.cost)}</div><div class="d">${F.roots.some(r => r.short) ? '<span class="neg">有材料買不到</span>' : '依目前設定的路線'}</div></div>
+      <div class="box"><div class="k">還要付${S.slim ? '' : '（整筆購買）'}</div><div class="v">${fmt(F.pay)}</div><div class="d">已花 ${fmt(spent)}<div class="bar"><i style="width:${pBuy}%"></i></div></div></div>
+      <div class="box"><div class="k">預估收入${S.slim ? '' : '（最低上架 −1，亂價改用成交均價）'}</div><div class="v">${fmt(income)}</div><div class="d">${S.slim && !hasBuy && !SD.n ? `利潤 ${pf(iprofit, false, true)}` : `理想利潤 <b class="${iprofit >= 0 ? 'pos' : 'neg'}">${iprofit >= 0 ? '+' : ''}${fmt(iprofit)}</b>・實際利潤 <b class="${profit >= 0 ? 'pos' : 'neg'}">${profit >= 0 ? '+' : ''}${fmt(profit)}</b>${hasBuy || SD.n ? '' : '<br><span class="dim">還沒有已買紀錄，實際＝理想</span>'}${SD.n ? `<br>已賣 ${SD.n} 個・實收 ${fmt(SD.inc)}・扣掉實際花費後 <b class="${SD.act >= 0 ? 'pos' : 'neg'}">${SD.act >= 0 ? '+' : ''}${fmt(SD.act)}</b>` : ''}`}</div></div>
       <div class="box"><div class="k">製作進度</div><div class="v">${nDone} <small>/ ${nSteps} 步</small></div><div class="d"><div class="bar"><i style="width:${nSteps ? nDone / nSteps * 100 : 0}%"></i></div></div></div>
     </div>
-    <div class="tscroll"><table style="margin-top:14px"><thead><tr><th>成品</th><th class="n">做幾次</th><th>品質</th><th class="n">產出</th><th class="n">每個成本<div class="dim">理想／實際</div></th><th class="n">買成品<div class="dim">每個最低價</div></th><th class="n">售價</th><th class="n">每個利潤<div class="dim">理想／實際</div></th><th class="n">利潤小計<div class="dim">理想／實際</div></th><th></th></tr></thead><tbody>` +
+    <div class="tscroll"><table class="roots ${hasBuy || SD.n ? '' : 'nobuy'}" style="margin-top:14px"><thead><tr><th>成品</th><th class="n">做幾次</th><th>品質</th><th class="n">產出</th><th class="n">每個成本<div class="dim">理想／實際</div></th><th class="n">買成品<div class="dim">每個最低價</div></th><th class="n">售價</th><th class="n">每個利潤<div class="dim">理想／實際</div></th><th class="n">利潤小計<div class="dim">理想／實際</div></th><th></th></tr></thead><tbody>` +
     F.roots.map((r, i) => `<tr class="${rootStkHas(F, r) ? 'st-has' : ''}"><td><span class="nm">${ic(r.it.id)}${name(r.it.id)}</span>${cpBtn(r.it.id)}${rootStkTag(F, r)}${isNA(r.it.id) ? ` ${naMain(r.it.id)}` : r.auto ? ` ${autoTag(r.it.id, r.auto)}` : r.buy ? ` <span class="tag t-buy">${r.it.buy ? '直接買' : RECIPES[r.it.id] ? '直接買成品' : '只能買'}</span>` : ''} <span class="dim">${RECIPES[r.it.id] ? RECIPES[r.it.id].map(x => x.j).join('／') : ''}${yieldOf(r.it.id) > 1 ? `・一次 ${yieldOf(r.it.id)} 個` : ''}</span></td>
       <td class="n">${decoZero(r.it) ? `<span class="dim">裝潢清單已經不缺了</span> <button class="link" data-bdel="${i}">移除</button>` : `<input type="number" min="1" value="${r.it.crafts}" data-bq="${i}" style="width:64px;padding:4px 6px">${r.it.buy || !RECIPES[r.it.id] ? ' <span class="dim">個</span>' : ''}${decoItemNote(r.it)}`}${r.auto && !r.buy ? `<div class="dim">做 ${F.agg[r.it.id] ? F.agg[r.it.id].crafts : Math.ceil(r.made / yieldOf(r.it.id))} 次${F.agg[r.it.id] && F.agg[r.it.id].need > r.made ? '（含其他成品要用的）' : ''}</div>` : ''}</td>
       <td>${canHq(r.it.id) ? `<span class="seg sm" data-bpq="${i}"><button data-v="nq" class="${r.q === 'nq' ? 'on' : ''}">NQ</button><button data-v="hq" class="${r.q === 'hq' ? 'on' : ''}">HQ</button></span>` : '<span class="dim">只有 NQ</span>'}</td>
